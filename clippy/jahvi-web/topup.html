@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jahvi — Add credits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="topup.css">
+<link rel="icon" type="image/png" href="clipForge.png">
+</head>
+<body>
+
+<div class="bg-grid" aria-hidden="true"></div>
+
+<div class="page">
+
+  <!-- ===== Top bar (same look as the other app pages) ===== -->
+  <header class="topbar">
+    <a class="brand" href="dashboard.html" aria-label="Back to the dashboard">
+      <img src="clipForge.png" alt="" class="brand-logo" onerror="this.onerror=null;this.src='icon/clipForge.png';">
+      <span class="brand-text">Jahvi</span>
+    </a>
+    <span class="spacer"></span>
+    <a class="top-link" href="dashboard.html">Dashboard</a>
+    <a class="top-link" href="my_videos.html">My jobs</a>
+    <button type="button" class="logout top-logout">Log out</button>
+  </header>
+
+  <!-- ===== Hero ===== -->
+  <section class="hero">
+    <span class="eyebrow">Add credits</span>
+    <h1>Fuel your next <em>montage</em>.</h1>
+    <p class="lead">Every finished video uses <b id="perVideo">2</b> credits. No subscription — top up only when you need more.</p>
+
+    <div class="balance" aria-live="polite">
+      <div class="bal-main">
+        <span class="bal-label">Your balance</span>
+        <span class="bal-row"><span class="bal-num" id="creditsLeft">–</span><span class="bal-unit">credits</span></span>
+      </div>
+      <span class="bal-videos" id="balVideos"></span>
+    </div>
+  </section>
+
+  <!-- ===== Currency switch (only shown when more than one currency is on sale) ===== -->
+  <div class="seg" id="currencySeg" role="tablist" aria-label="Currency" hidden></div>
+
+  <!-- ===== Packs ===== -->
+  <section class="packs" id="packs" role="radiogroup" aria-label="Credit packs">
+    <div class="pack skeleton"></div><div class="pack skeleton"></div>
+    <div class="pack skeleton"></div><div class="pack skeleton"></div>
+  </section>
+
+  <p class="packs-error" id="packsError" hidden></p>
+
+  <!-- ===== Checkout bar ===== -->
+  <div class="checkout" id="checkout">
+    <div class="co-summary">
+      <span class="co-label">You're getting</span>
+      <strong id="coText">Select a pack</strong>
+    </div>
+    <button type="button" class="pay" id="payBtn" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
+      <span id="payLabel">Choose a pack</span>
+    </button>
+  </div>
+  <p class="secure-line" id="payError" hidden></p>
+  <p class="secure-line" id="secureLine">Payments are handled by Paystack. Your card details never touch our servers.</p>
+
+  <!-- ===== How it works ===== -->
+  <section class="steps" aria-label="How top-ups work">
+    <div class="step"><span class="step-n">1</span><div><b>Choose a pack</b><p>Bigger packs cost less per video.</p></div></div>
+    <div class="step"><span class="step-n">2</span><div><b>Pay securely</b><p>You finish the payment on Paystack's own page.</p></div></div>
+    <div class="step"><span class="step-n">3</span><div><b>Credits appear</b><p>They're added to your account as soon as the payment is confirmed.</p></div></div>
+  </section>
+
+  <!-- ===== Trust ===== -->
+  <section class="trust" aria-label="Why you can top up with confidence">
+    <div class="t-item">
+      <span class="t-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg></span>
+      <div><b>Secured by Paystack</b><p>Card and bank details are entered on Paystack, never on our servers.</p></div>
+    </div>
+    <div class="t-item">
+      <span class="t-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></span>
+      <div><b>Instant credits</b><p>No waiting for approval. Paid means credited.</p></div>
+    </div>
+    <div class="t-item">
+      <span class="t-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0115-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 01-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg></span>
+      <div><b>Failed video? Credits back</b><p>If a render fails, the credits are returned automatically.</p></div>
+    </div>
+    <div class="t-item">
+      <span class="t-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18"/></svg></span>
+      <div><b>No subscription</b><p>Nothing renews. You only pay when you choose to top up.</p></div>
+    </div>
+  </section>
+
+  <!-- ===== Recent top-ups ===== -->
+  <section class="history" id="historyBox" hidden>
+    <h2>Recent top-ups</h2>
+    <ul id="historyList"></ul>
+  </section>
+
+  <footer class="foot">
+    <img src="clipForge.png" alt="" class="foot-logo" onerror="this.onerror=null;this.src='icon/clipForge.png';">
+    <span>Jahvi · Built for headshot montage creators</span>
+  </footer>
+</div>
+
+<!-- ===== Shown when Paystack sends the user back ===== -->
+<div class="overlay" id="overlay" hidden>
+  <div class="ov-card" id="ovCard" data-state="verifying" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <div class="ov-icon">
+      <span class="spinner"></span>
+      <svg class="ok" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none"/><path d="M15 27l8 8 15-17" fill="none"/></svg>
+      <svg class="warn" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none"/><path d="M26 15v14M26 36v1" fill="none"/></svg>
+    </div>
+    <h2 id="ovTitle">Confirming your payment…</h2>
+    <p id="ovText">This usually takes a few seconds. Please don't close this page.</p>
+    <div class="ov-balance" id="ovBalance" hidden>
+      <span>New balance</span><b id="ovBalanceNum">–</b><span>credits</span>
+    </div>
+    <a class="pay ov-primary" id="ovPrimary" href="dashboard.html" hidden>Start editing</a>
+    <button type="button" class="ghost" id="ovSecondary" hidden>Close</button>
+    <p class="ov-ref" id="ovRef"></p>
+  </div>
+</div>
+
+<script type="module" src="auth_ui.js"></script>
+<script type="module" src="topup.js"></script>
+</body>
+</html>

@@ -28,7 +28,7 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 import config
-from database import EffectPreset, Job, SessionLocal, User, get_db
+from database import AppFlag, EffectPreset, Job, SessionLocal, User, get_db
 from me import get_current_user
 
 log = logging.getLogger("jahvi.jobs")
@@ -142,6 +142,15 @@ def release_slot():
         db.commit()
 
 
+def maintenance_on():
+    """True when you set maintenance = 'true' in the database: no new jobs start."""
+    try:
+        with SessionLocal() as db:
+            row = db.get(AppFlag, "maintenance")
+            return row is not None and row.value.strip().lower() == "true"
+    except Exception:
+        return False
+
 def set_progress(job_id, stage, percentage):
     try:
         with SessionLocal() as db:
@@ -203,7 +212,7 @@ def submit_job(*, db: Session, user: User, page, params, video: UploadFile, audi
             ext = ext if ext in AUDIO_EXTENSIONS else ".bin"
             audio_path = save_upload(audio, config.UPLOAD_DIR / f"{job_id}_audio{ext}", config.MAX_AUDIO_MB)
 
-        direct = queued_now == 0 and reserve_slot(db)      # queue-jumping is not allowed
+        direct = queued_now == 0 and not maintenance_on() and reserve_slot(db)   # queue-jumping is not allowed
         reserved = direct
         now = _now()
         job = Job(id=job_id, user_id=user.id, page=page,
@@ -288,8 +297,21 @@ def _claim_next_queued(db):
 
 
 def _drain_loop(stop: threading.Event):
+    db2 = get_db()
+    try:
+        state = db2.query(Update).filter(Update.status).scalar()
+    except:
+        return "error accessing states"
+    if state == "False":
+        pass
+    elif state == "True":
+        return "we are currently updating our system try again it 10 minutes time"
+    
     """One queued job at a time, oldest first. Always takes a slot first so the total stays <= the limit."""
     while not stop.is_set():
+        if maintenance_on():
+            stop.wait(10)
+            continue
         try:
             with SessionLocal() as db:
                 has_queued = db.query(Job.id).filter(Job.status == "queued").first() is not None
@@ -327,6 +349,7 @@ def startup_reset():
             "UPDATE jobs SET status='failed', stage='failed', completed_at=now(), error=:e "
             "WHERE status='processing' RETURNING id, upload_path, audio_path"),
             {"e": "The server restarted while your video was being made. Your credits were returned."}).all()
+        db.execute(text("INSERT INTO app_flags (key, value) VALUES ('maintenance', 'false') ON CONFLICT (key) DO NOTHING"))
         db.commit()
     for job_id, upload_path, audio_path in dead:
         refund_job(job_id)

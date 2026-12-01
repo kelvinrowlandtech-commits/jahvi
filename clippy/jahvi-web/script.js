@@ -20,6 +20,7 @@ async function restoreSession() {
     if (response.ok) {
       const user = await response.json();
       localStorage.setItem('jahvi_user', JSON.stringify(user));
+      window.location.replace('dashboard.html');
     } else if (response.status === 401) {
       localStorage.removeItem('jahvi_user');
     }

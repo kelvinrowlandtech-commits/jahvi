@@ -9,7 +9,7 @@ import config
 from helper import save_video
 from jobs import disk_has_room
 from me import get_current_user
-from database import User
+from database import User, get_db
 
 auto_detect_router = APIRouter(prefix="/api", tags=["headshot detection"])
 
@@ -112,11 +112,20 @@ def detect_headshots(video_path: str) -> list[float]:
         video.release()
 
 
+def require_detection_credits(user: User) -> None:
+    if user.credits < config.JOB_COST:
+        raise HTTPException(
+            status_code=402,
+            detail=f"You need at least {config.JOB_COST} credits to use Auto Detect.",
+        )
+
+
 @auto_detect_router.post("/detect-headshots")
 def detect_headshots_route(
     video: UploadFile = File(...),
     _user: User = Depends(get_current_user),
 ):
+    require_detection_credits(_user)
     if not disk_has_room():
         raise HTTPException(status_code=503, detail="Our servers are almost full right now. Please try again in a little while.")
     if not _DETECT_SLOTS.acquire(blocking=False):

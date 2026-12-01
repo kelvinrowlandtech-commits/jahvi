@@ -56,7 +56,7 @@ import { API_BASE_URL } from './url.js';
       method: 'POST',
       credentials: 'include',
     }).then(response => {
-      if (!response.ok) throw new Error(`Logout failed (${response.status}).`);
+      if (response.status !== 204) throw new Error(`Logout failed (${response.status}).`);
       auth.clearSession();
       window.location.replace('index.html');
     }).catch(error => {

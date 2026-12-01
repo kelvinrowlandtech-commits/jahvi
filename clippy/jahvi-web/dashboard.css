@@ -176,6 +176,7 @@ img{ max-width:100%; display:block; }
 .upgrade-btn{
   flex-shrink:0; padding: 10px 15px; border-radius: 999px; border: 1px solid transparent;
   background: var(--grad); color:#1a0d00; font-weight:700; font-size:12.5px; cursor:pointer;
+  text-decoration:none;
   transition: transform .15s, filter .15s, box-shadow .15s;
   box-shadow: 0 0 0 rgba(255,106,44,0);
 }

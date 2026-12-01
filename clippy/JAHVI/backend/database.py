@@ -45,7 +45,13 @@ class User(Base):
     password_hash = Column(Text, nullable=False)
     credits = Column(Integer, nullable=False, default=DEFAULT_CREDITS, server_default=str(DEFAULT_CREDITS))
 
+class AppFlag(Base):
+    __tablename__ = "app_flags"
 
+    key = Column(String(40), primary_key=True)
+    value = Column(String(20), nullable=False, default="false")
+
+ 
 class SignupSecurity(Base):
     __tablename__ = "signup_security"
 
