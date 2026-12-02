@@ -16,12 +16,14 @@ import config
 import jobs
 import sweeper
 from beatsync import beatsync_router
+from credit_packs import packs_router
 from cv4 import auto_detect_router
 from dashboard import dashboard_router
 from database import init_db
 from extraction import extraction_router
 from login import router as login_router
 from me import router as account_router
+from paystack_routes import payments_router
 from user_extract_vid import user_extract_vid
 from signup import router as signup_router
 
@@ -57,6 +59,8 @@ for router in (
     beatsync_router,
     auto_detect_router,
     user_extract_vid,
+    packs_router,
+    payments_router,
     login_router,
     account_router,signup_router,
 ):
