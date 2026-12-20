@@ -1,0 +1,20 @@
+{
+  "name": "jahvi-engine",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Browser engine modules. Built files go to ../backend/engine_dist and are served only to logged-in users.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@techstark/opencv-js": "4.10.0-release.1",
+    "mediabunny": "1.42.0",
+    "meyda": "5.6.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.5",
+    "javascript-obfuscator": "4.1.1",
+    "jsdom": "24.1.3"
+  }
+}

@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg[binary]
+python-dotenv
+pydantic
+PyJWT
+argon2-cffi
+requests
+numpy
+scipy
+librosa
+pillow

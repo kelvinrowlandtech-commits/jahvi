@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jahvi — My videos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="my_videos.css">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="app-shell">
+  <main class="main">
+    <header class="topbar">
+      <a class="topbar-logo jobs-brand" href="dashboard.html">
+        <img src="clipForge.png" alt="" class="logo-img">
+        <span class="topbar-logo-text">Jahvi</span>
+      </a>
+      <div class="greeting">
+        <div class="greeting-eyebrow">Saved on this device</div>
+        <div class="greeting-name" id="userName">My videos</div>
+      </div>
+      <div class="avatar" id="userAvatar" aria-label="Your account">--</div>
+      <a class="jobs-nav" href="dashboard.html">Dashboard</a>
+      <button type="button" class="logout topbar-logout">Log out</button>
+    </header>
+
+    <section class="jobs-page" aria-labelledby="jobsTitle">
+      <div class="jobs-hero">
+        <div class="jobs-hero-copy">
+          <p class="jobs-kicker"><span class="jobs-live-dot"></span>On this device</p>
+          <h1 id="jobsTitle">Your videos,<br><em>ready to save.</em></h1>
+          <p>Videos you make are kept on this device for 12 hours so you can download them again. They never leave your phone or computer.</p>
+        </div>
+      </div>
+      <div class="jobs-toolbar">
+        <p id="jobsStatus" class="jobs-status" role="status" aria-live="polite">Looking…</p>
+        <button type="button" class="jobs-refresh" id="refreshJobsBtn" aria-label="Refresh" title="Refresh">↻</button>
+      </div>
+      <div class="mv-list" id="jobsList"></div>
+      <video id="mvPlayer" class="mv-player" controls playsinline hidden></video>
+    </section>
+  </main>
+</div>
+<script type="module" src="auth_ui.js"></script>
+<script type="module" src="my_videos.js"></script>
+</body>
+</html>
