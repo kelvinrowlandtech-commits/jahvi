@@ -36,8 +36,16 @@ class CheckoutIn(BaseModel):
 
 
 def _callback_url():
-    # where Paystack sends the user back (your frontend's topup page)
-    return os.getenv("PAYSTACK_CALLBACK_URL") or f"{config.FRONTEND_URL.rstrip('/')}/topup.html"
+    """Where Paystack sends the buyer back. Set PAYSTACK_CALLBACK_URL on your host (your site's topup.html).
+    If it is missing on a live server, use your https website from config.py instead of localhost."""
+    explicit = (os.getenv("PAYSTACK_CALLBACK_URL") or "").strip()
+    if explicit:
+        return explicit
+    if os.getenv("STAGE", "development").strip().lower() == "production":
+        for origin in config.FRONTEND_ORIGINS:
+            if origin.startswith("https://"):
+                return f"{origin.rstrip('/')}/topup.html"
+    return f"{config.FRONTEND_URL.rstrip('/')}/topup.html"
 
 
 def settle(reference: str, data: dict) -> str:

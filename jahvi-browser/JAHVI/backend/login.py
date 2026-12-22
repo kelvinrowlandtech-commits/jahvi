@@ -116,6 +116,7 @@ def refresh(request: Request, response: Response, db=Depends(get_db)):
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response):
-    response.delete_cookie(key="refresh_token", path="/auth")
-    response.delete_cookie(key="access_token", path="/")
+def logout(request: Request, response: Response):
+    options = _refresh_cookie_options(request)
+    for name, path in (("refresh_token", "/auth"), ("access_token", "/")):
+        response.delete_cookie(key=name, path=path, secure=options["secure"], httponly=True, samesite=options["samesite"])

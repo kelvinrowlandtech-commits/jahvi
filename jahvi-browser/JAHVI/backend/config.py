@@ -61,6 +61,9 @@ DETECT_CONTRAST_MIN = 50
 DETECT_AVG1_MIN = 40
 DETECT_AVG2_STATIC = 80
 DETECT_MERGE_GAP = 1.0
+# The phone skips windows whose marker picture is flatter than this (saves work). It is deliberately LOWER than
+# DETECT_CONTRAST_MIN, so the real rule stays secret and nothing that could pass is ever skipped.
+DETECT_SKIP_CONTRAST = 30
 
 # --- Cutting knobs (shared by all 3 pages) -----------------------------------------------------
 TAIL = 0.7           # seconds always kept AFTER a headshot stamp
@@ -76,12 +79,12 @@ RELAXED_MARGINS = (CLEAN_MARGIN, 0.5, 0.25, 0.0)
 # --- Beat Sync ---------------------------------------------------------------------------------
 MIN_BEAT_GAP = 1.2       # beats closer than this to the last used beat are merged away
 MAX_INTRO_SECONDS = 4.0  # if the first beat is later than this, the edit starts earlier in the song
-BEAT_W_BASS, BEAT_W_RMS, BEAT_W_ONSET = 0.50, 0.50, 0.70
+BEAT_W_BASS, BEAT_W_RMS, BEAT_W_ONSET = 0.45, 0.30, 0.25
 BEAT_KEEP_PERCENTILE = 75
 BEAT_MIN_SPACING = 0.5
 
 # --- Output ------------------------------------------------------------------------------------
-RATIO_SIZES = {"9:16": (1080, 1920), "1:1": (1080, 1080), "16:9": (1920, 1080)}
+RATIO_SIZES = {"9:16": (576, 768), "1:1": (1080, 1080), "16:9": (1920, 660)}
 FPS_MIN, FPS_MAX, FPS_DEFAULT = 24, 60, 30
 MUSIC_FADE_OUT = 0.6
 
@@ -89,8 +92,8 @@ MUSIC_FADE_OUT = 0.6
 TITLE_BOX_WIDTH = 0.60   # title max width as a fraction of the video width
 TITLE_BOX_HEIGHT = 0.16  # title max height as a fraction of the video height
 TITLE_TOP = 0.07         # distance from the top as a fraction of the video height
-TITLE_DEFAULT_SECONDS = 5.0
-TITLE_MAX_SECONDS = 15.0
+TITLE_DEFAULT_SECONDS = 3.0
+TITLE_MAX_SECONDS = 10.0
 TITLE_FADE_IN, TITLE_FADE_OUT = 0.25, 0.4
 WATERMARK_WIDTH = 0.22   # fraction of the video width
 WATERMARK_MARGIN = 0.03  # fraction of the video width, from the bottom-right corner

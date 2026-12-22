@@ -124,6 +124,7 @@ def detect_start(body: DetectStart, user: User = Depends(get_current_user), db: 
             "interval": config.DETECT_INTERVAL,
             "window_seconds": config.DETECT_WINDOW_SECONDS,
             "max_windows": config.DETECT_MAX_WINDOWS,
+            "skip_contrast": config.DETECT_SKIP_CONTRAST,
         },
     }
 

@@ -61,9 +61,11 @@ Rebuild the engine only if you change `engine_src`: `cd JAHVI/engine_src && npm 
 | More headshots than beats: used in card order, the rest dropped. Fewer: they cycle | `planner.plan_beatsync` |
 
 ## Before you deploy — please read
-1. **Rotate your keys.** The zip you sent contained a real `.env` (database, JWT secret, UploadThing, Paystack) and two
-   unrelated scripts, `data.py` and `mobile_data.py`, with API keys written in them. Those scripts are **not** in this
-   package. Treat every one of those keys as exposed.
+1. **Rotate your keys.** `JAHVI/backend/.env` is in this package again, at your request, with your real database address,
+   JWT secret and Paystack test key. **Do not share or upload this zip**, and never commit `.env` (it is in `.gitignore`).
+   Your original zip also had two unrelated scripts, `data.py` and `mobile_data.py`, with API keys written in them. Those
+   are **not** in this package. Treat all of those keys as exposed and rotate them before launch.
+   `.env` is only for running on your computer. On Railway, set the variables in the dashboard with `STAGE=production`.
 2. **Password reset is not implemented on the server.** In your zip `password_reset.py` was an empty file, yet
    `forgot.html` / `reset.html` exist. I left both as they were. That feature still needs to be written.
 3. **Cookies need the same site.** Your frontend (Netlify) and API (Railway) are on different domains, so browsers
@@ -75,8 +77,29 @@ Rebuild the engine only if you change `engine_src`: `cd JAHVI/engine_src && npm 
 6. Free fonts are loaded from Google Fonts (as before). The Auto Detect module is ~3.4 MB (gzipped) because OpenCV is
    large. It is only fetched when someone presses *Find headshots*.
 
+## Payments: what to set so credits arrive
+1. On Railway set `PAYSTACK_CALLBACK_URL` to your site's top-up page, e.g. `https://your-site.netlify.app/topup.html`.
+   (If it is missing on a live server the code now falls back to your https website in `config.py`, never to localhost.)
+2. In the Paystack dashboard (Settings → API Keys & Webhooks) put `https://your-api-address/api/payments/webhook` in the
+   webhook field. Test mode and live mode have separate fields. With it set, credits are added even if the buyer closes the page.
+3. A purchase is also confirmed when the buyer lands on `topup.html?reference=...` while logged in, so the callback address
+   must be your real site. Use your live key (`sk_live_`) when you go live.
+To recover a test purchase that went to the wrong address: copy the `reference=` value from the address you were sent to,
+open `https://your-site/topup.html?reference=THAT_VALUE` while logged in as the same account.
+
+## Changes in this version
+- **Faster Auto Detect, same results.** The phone now skips windows whose marker picture is too flat to ever count (the
+  server sends a loose floor of 30; the real rule stays secret) and no longer computes the first comparison of each window,
+  which is always exactly 100. On your three test videos: 77%, 44% and 53% fewer comparisons, identical timestamps.
+  Frames are NOT shrunk. Decoding the video is unchanged, so very long videos on weak phones are still slow.
+- **Your original timeline is back**, once per video card: draggable bars that stop at their neighbours, mouse-wheel and
+  arrow-key nudging, and the list with - / + buttons, step size (0.5 ... 0.02), time box, jump and delete. Detection
+  replaces the bars, as before. The swipe cards, dots, counter, Replace and Delete are kept.
+- `timeline.css` is back and linked. (Deleting it had also removed the styling of the Gap mode buttons.)
+- The tests refuse to run against a database that is not a local test database (they delete every table).
+
 ## What was tested, and what was NOT
-Passed here (44 server tests against a real PostgreSQL, 18 JavaScript tests):
+Passed here (47 server tests against a real PostgreSQL, 23 JavaScript tests):
 - planner rules (headshots land on beats, no gaps, looping patches, card order, borrowing, errors)
 - signup limits (cookie / local id / merge / made-up ids / 8 simultaneous signups), credits, holds (also under
   concurrency), refunds, payments (idempotent settle, amount mismatch, webhook signature), watermark rule

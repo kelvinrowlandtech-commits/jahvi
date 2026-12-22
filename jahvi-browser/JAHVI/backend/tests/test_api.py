@@ -14,8 +14,18 @@ import database
 from database import Base, SessionLocal, engine
 
 
+def _refuse_unless_test_database():
+    """These tests WIPE the database they point at. Never let them near a real one."""
+    from sqlalchemy.engine import make_url
+    url = make_url(os.environ["DATABASE_URL"])
+    if "test" not in (url.database or "").lower() or url.host not in ("localhost", "127.0.0.1", None):
+        pytest.exit(f"Refusing to run: DATABASE_URL points at '{url.database}' on '{url.host}'. "
+                    "These tests delete every table. Use a throwaway local database whose name contains 'test'.", returncode=2)
+
+
 @pytest.fixture(scope="module")
 def client():
+    _refuse_unless_test_database()
     with engine.begin() as c:
         c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public;"))
     import main
@@ -301,7 +311,9 @@ def test_detect_hold_then_export_costs_2_total(client):
     c, _ = login_new_user(client)
     r = start(c).json()
     assert r["hold"]["credits"] == 2 and r["balance"] == 2
-    assert "roi" in r["settings"] and "contrast" not in json.dumps(r["settings"]).lower()
+    assert "roi" in r["settings"]
+    assert r["settings"]["skip_contrast"] < config.DETECT_CONTRAST_MIN          # a looser floor, the real rule stays secret
+    assert str(config.DETECT_CONTRAST_MIN) not in json.dumps(r["settings"]) and "avg" not in json.dumps(r["settings"]).lower()
     s = c.post("/api/detect/scores", json={"project_id": "proj_abc123", "video_id": "vid_one", "windows": windows()}).json()
     assert s["timestamps"] == [9.5, 29.5]                                   # 10.0 & 10.3 merge, minus 0.5
     assert start(c).json()["balance"] == 2                                  # restart the clock, no second charge
@@ -469,8 +481,18 @@ def test_real_browser_windows_are_accepted(client):
     assert r.json()["timestamps"] == [1.5, 6.0, 10.5]                    # same answer as the original Python detector
 
 
+@pytest.mark.skipif(not os.path.exists("/tmp/jahvi/windows.json"), reason="run the node tests first")
+def test_skipping_flat_windows_changes_nothing():
+    import plan_routes
+    W = plan_routes.Window
+    every = [W(**w) for w in json.load(open("/tmp/jahvi/windows.json"))]
+    kept = [w for w in every if w.c >= config.DETECT_SKIP_CONTRAST]
+    assert len(kept) < len(every)
+    assert plan_routes.headshots_from_windows(kept) == plan_routes.headshots_from_windows(every)
+
+
 def test_plan_with_the_title_that_contains_a_checked_word(client, monkeypatch):
-    import assets, plan_routes
+    import assets
     from pathlib import Path
     bad = Path(config.TITLES_DIR) / "menaaura.png"
     if not bad.exists():
@@ -478,3 +500,21 @@ def test_plan_with_the_title_that_contains_a_checked_word(client, monkeypatch):
     monkeypatch.setattr(assets.random, "choice", lambda files: bad)
     c, _ = login_new_user(client)
     assert c.post("/api/plan", json=plan_body()).status_code == 200
+
+
+def test_payment_callback_address(monkeypatch):
+    import paystack_routes
+    monkeypatch.delenv("PAYSTACK_CALLBACK_URL", raising=False)
+    monkeypatch.setenv("STAGE", "production")
+    assert paystack_routes._callback_url().startswith("https://") and "localhost" not in paystack_routes._callback_url()
+    monkeypatch.setenv("STAGE", "development")
+    assert paystack_routes._callback_url() == config.FRONTEND_URL.rstrip("/") + "/topup.html"
+    monkeypatch.setenv("PAYSTACK_CALLBACK_URL", "https://example.com/topup.html")
+    assert paystack_routes._callback_url() == "https://example.com/topup.html"
+
+
+def test_tests_refuse_a_real_database(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@ep-x.neon.tech/neondb")
+    with pytest.raises(BaseException) as e:
+        _refuse_unless_test_database()
+    assert "Refusing" in str(e.value) or e.type.__name__ == "Exit"

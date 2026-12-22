@@ -30,7 +30,8 @@ self.onmessage = async (event) => {
 
     const times = sampleTimes(duration, fps, settings.interval);
     if (times.length > settings.max_windows + 10) throw new Error('That video is too long to analyse in one go.');
-    const scorer = new WindowScorer(cv, settings);
+    const selfMatch = rx1 >= sx1 && rx2 <= sx2 && ry1 >= sy1 && ry2 <= sy2;     // the marker box lies inside the strip
+    const scorer = new WindowScorer(cv, settings, { selfMatch });
     const sink = new CanvasSink(track, { poolSize: 2 });
     let index = 0, skipped = 0;
     for await (const wrapped of sink.canvasesAtTimestamps(times)) {

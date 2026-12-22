@@ -54,3 +54,23 @@ test('rgba -> gray', async () => {
   assert.deepEqual(Array.from(g.data), [76, 150]);                  // 0.299*255, 0.587*255
   g.delete();
 });
+
+
+test('skipping flat windows and the self-match gives the same scores with far fewer comparisons', async () => {
+  const { cv } = await loadOpenCV(cvPkg);
+  const frames = makeFrames(40);
+  const mk = (g, r) => { const w = r[1] - r[0], h = r[3] - r[2], m = new cv.Mat(h, w, cv.CV_8UC1); m.data.set(crop(g, r)); return m; };
+  let calls = 0;
+  const counting = new Proxy(cv, { get(t, k) { if (k === 'matchTemplate') return (...a) => { calls++; return t.matchTemplate(...a); }; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
+  const run = (settings, options) => { calls = 0; const sc = new WindowScorer(counting, settings, options); frames.forEach((g) => sc.addSample(mk(g, ROI), mk(g, STRIP))); const w = sc.finish(); return { w, calls }; };
+  const full = run({ interval: 0.3, window_seconds: 2 }, {});
+  const fast = run({ interval: 0.3, window_seconds: 2, skip_contrast: 30 }, { selfMatch: true });
+  assert.ok(fast.w.length < full.w.length && fast.w.length > 0);
+  assert.ok(fast.calls < full.calls * 0.7, `${fast.calls} vs ${full.calls}`);
+  for (const w of fast.w) {
+    const same = full.w.find((x) => x.t === w.t);
+    assert.ok(same && w.c >= 30);
+    same.s.forEach((v, i) => assert.ok(Math.abs(v - w.s[i]) < 0.01, `window ${w.t} score ${i}: ${v} vs ${w.s[i]}`));
+  }
+  assert.ok(full.w.filter((x) => x.c >= 30).length === fast.w.length);          // nothing above the floor was lost
+});

@@ -26,9 +26,15 @@ export function sampleTimes(duration, fps, interval) {
 }
 
 export class WindowScorer {
-  /** cv = OpenCV.js; settings come from the server: {interval, window_seconds} */
-  constructor(cv, settings) {
+  /**
+   * cv = OpenCV.js; settings come from the server: {interval, window_seconds, skip_contrast}
+   * options.selfMatch: true when the marker box lies inside the search strip. Then the first picture of a window
+   * always matches its own template perfectly (exactly 100), so that comparison is not computed.
+   */
+  constructor(cv, settings, options = {}) {
     this.cv = cv;
+    this.skipBelow = Number(settings.skip_contrast) > 0 ? Number(settings.skip_contrast) : 0;
+    this.selfMatch = !!options.selfMatch;
     this.samplesPerWindow = Math.trunc(settings.window_seconds / settings.interval) + 1;
     this.interval = settings.interval;
     this.ring = [];          // [{roi: Mat, strip: Mat}]
@@ -71,9 +77,11 @@ export class WindowScorer {
     }
     cv.meanStdDev(template, this.mean, this.std);
     const contrast = this.std.data64F[0];
+    if (contrast < this.skipBelow) return;               // a flat picture can never count: skip all its comparisons
     const scores = [];
-    for (const f of frames) {
-      cv.matchTemplate(f.strip, template, this.result, cv.TM_CCOEFF_NORMED);
+    for (let k = 0; k < frames.length; k++) {
+      if (k === 0 && this.selfMatch) { scores.push(100); continue; }
+      cv.matchTemplate(frames[k].strip, template, this.result, cv.TM_CCOEFF_NORMED);
       scores.push(cv.minMaxLoc(this.result).maxVal * 100);
     }
     if (!Number.isFinite(contrast) || !scores.every(Number.isFinite)) return;     // such a window can never count

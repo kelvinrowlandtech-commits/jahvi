@@ -1,9 +1,10 @@
-// project.js - one upload field for several videos. Every video becomes its own card (swipe left/right)
-// with its own timeline for the headshot marks. Nothing is uploaded anywhere: the files stay on the device.
+// project.js - one upload field for several videos. Every video becomes its own swipeable card.
+// Each card holds the ORIGINAL Jahvi preview (Replace / Delete under the video) and the ORIGINAL timeline:
+// draggable bars that stop at their neighbours, wheel / arrow-key nudging, and the list with  -  +  step size,
+// time box and delete. Nothing is uploaded: the files stay on the device.
 const MAX_DEFAULT = 10;
 const rid = (prefix) => prefix + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 14) : Math.random().toString(36).slice(2, 16));
-const round1 = (x) => Math.round(x * 10) / 10;
-const fmt = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
+const fmtLen = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function readDuration(url) {
@@ -17,9 +18,253 @@ function readDuration(url) {
   });
 }
 
+// ====================================================================================================
+// The original timeline (from timeline.js), made so that every card has its own copy.
+// ====================================================================================================
+function createTimeline(card, duration, onChange) {
+  const state = { timestamps: [], stepSizes: [], duration, activeIndex: -1, dragging: false };
+  const track = card.querySelector('.timeline-track');
+  const emptyLabel = card.querySelector('.timeline-empty');
+  const addButton = card.querySelector('.js-add-bar');
+  const currentTimeLabel = card.querySelector('.timeline-time');
+  const list = card.querySelector('.timestamp-list');
+  let video = null;                       // the card's <video>, only present while the card is on screen
+  let videoListeners = [];
+  let pendingVideoSeek = null;
+
+  const emitChange = () => onChange();
+  const clampTime = (value) => Math.max(0, Math.min(state.duration || 0, value));
+  const formatTime = (value) => {
+    const minutes = Math.floor(value / 60);
+    const seconds = value - minutes * 60;
+    return `${String(minutes).padStart(2, '0')}:${seconds.toFixed(2).padStart(5, '0')}`;
+  };
+
+  function applyPendingVideoSeek() {
+    if (!video || pendingVideoSeek === null || video.seeking) return;
+    const target = pendingVideoSeek;
+    pendingVideoSeek = null;
+    if (Math.abs(video.currentTime - target) > 0.001) video.currentTime = target;
+  }
+  function requestVideoSeek(timestamp) {
+    pendingVideoSeek = clampTime(timestamp);
+    applyPendingVideoSeek();
+  }
+  const getNeighborBoundaries = (index) => ({ previous: state.timestamps[index - 1], next: state.timestamps[index + 1] });
+
+  function setTimestampAtIndex(index, nextValue, { seek = true, rerender = true } = {}) {
+    const parsedValue = Number(nextValue);
+    if (!Number.isFinite(parsedValue)) return false;
+    const candidate = clampTime(parsedValue);
+    const { previous, next } = getNeighborBoundaries(index);
+    if ((previous !== undefined && candidate <= previous) || (next !== undefined && candidate >= next)) {
+      window.alert('This timestamp cannot pass the neighboring bar.');
+      return false;
+    }
+    state.timestamps[index] = candidate;
+    state.activeIndex = index;
+    if (rerender) render();
+    if (seek) seekTo(candidate);
+    emitChange();
+    return true;
+  }
+
+  function selectMarker(index) {
+    state.activeIndex = index;
+    track.querySelectorAll('.timeline-bar').forEach((bar, barIndex) => bar.classList.toggle('active', barIndex === index));
+    list.querySelectorAll('.timestamp-item').forEach((item, itemIndex) => item.classList.toggle('active', itemIndex === index));
+  }
+
+  function updateMarkerDisplay(index) {
+    const timestamp = state.timestamps[index];
+    const bar = track.querySelectorAll('.timeline-bar')[index];
+    const item = list.children[index];
+    if (bar) {
+      bar.style.left = `${state.duration ? (timestamp / state.duration) * 100 : 0}%`;
+      bar.title = `${timestamp.toFixed(2)}s | scroll to adjust`;
+      bar.setAttribute('aria-label', `Headshot at ${timestamp.toFixed(2)} seconds`);
+    }
+    if (item) {
+      item.querySelector('.timestamp-jump').textContent = formatTime(timestamp);
+      item.querySelector('.timestamp-input').value = timestamp.toFixed(2);
+      item.querySelector('.timestamp-delete').setAttribute('aria-label', `Delete headshot at ${formatTime(timestamp)}`);
+    }
+    selectMarker(index);
+  }
+
+  function render() {
+    track.querySelectorAll('.timeline-bar').forEach((bar) => bar.remove());
+    if (emptyLabel) emptyLabel.style.display = state.timestamps.length ? 'none' : 'block';
+
+    state.timestamps.forEach((timestamp, index) => {
+      const bar = document.createElement('button');
+      bar.type = 'button';
+      bar.className = `timeline-bar${index === state.activeIndex ? ' active' : ''}`;
+      bar.style.left = `${state.duration ? (timestamp / state.duration) * 100 : 0}%`;
+      bar.title = `${timestamp.toFixed(2)}s | scroll to adjust`;
+      bar.setAttribute('aria-label', `Headshot at ${timestamp.toFixed(2)} seconds. Use the mouse wheel to adjust.`);
+      bar.addEventListener('pointerdown', (event) => beginDrag(event, index));
+      bar.addEventListener('click', () => selectMarker(index));
+      bar.addEventListener('wheel', (event) => {
+        event.preventDefault();
+        const step = Number(list.children[index]?.querySelector('.timestamp-step-select')?.value || state.stepSizes[index] || 0.4);
+        adjustTimestamp(index, (event.deltaY < 0 ? -1 : 1) * step);
+      }, { passive: false });
+      bar.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const step = Number(list.children[index]?.querySelector('.timestamp-step-select')?.value || state.stepSizes[index] || 0.4);
+        adjustTimestamp(index, (event.key === 'ArrowLeft' ? -1 : 1) * step);
+      });
+      track.appendChild(bar);
+    });
+
+    list.replaceChildren();
+    state.timestamps.forEach((timestamp, index) => {
+      const item = document.createElement('li');
+      item.className = `timestamp-item${index === state.activeIndex ? ' active' : ''}`;
+      item.innerHTML = `<span class="timestamp-label">Bar ${index + 1}</span><button type="button" class="timestamp-step timestamp-step-back" aria-label="Move headshot backward">-</button><button type="button" class="timestamp-jump">${formatTime(timestamp)}</button><label class="timestamp-field"><span>Time (s)</span><input type="number" class="timestamp-input" min="0" step="0.01" value="${timestamp.toFixed(2)}" aria-label="Headshot time in seconds" /></label><select class="timestamp-step-select" aria-label="Timestamp adjustment"><option value="0.5">0.5s</option><option value="0.3">0.3s</option><option value="0.2">0.2s</option><option value="0.1">0.1s</option><option value="0.4">0.4s</option><option value="0.01">0.01s</option><option value="0.02">0.02s</option></select><button type="button" class="timestamp-step timestamp-step-forward" aria-label="Move headshot forward">+</button><button type="button" class="timestamp-delete" aria-label="Delete headshot at ${formatTime(timestamp)}">×</button>`;
+      const stepSelect = item.querySelector('.timestamp-step-select');
+      const timestampInput = item.querySelector('.timestamp-input');
+      stepSelect.value = state.stepSizes[index] || '0.4';
+      stepSelect.addEventListener('change', () => { state.stepSizes[index] = stepSelect.value; });
+      item.querySelector('.timestamp-jump').addEventListener('click', () => seekTo(timestamp));
+      timestampInput.addEventListener('change', (event) => {
+        const nextValue = Number(event.target.value);
+        if (!Number.isFinite(nextValue)) { event.target.value = timestamp.toFixed(2); return; }
+        setTimestampAtIndex(index, nextValue, { seek: false, rerender: true });
+      });
+      item.querySelector('.timestamp-step-back').addEventListener('click', (event) => {
+        event.stopPropagation();
+        adjustTimestamp(index, -Number(item.querySelector('.timestamp-step-select').value), { seek: true });
+      });
+      item.querySelector('.timestamp-step-forward').addEventListener('click', (event) => {
+        event.stopPropagation();
+        adjustTimestamp(index, Number(item.querySelector('.timestamp-step-select').value), { seek: true });
+      });
+      item.querySelector('.timestamp-delete').addEventListener('click', () => {
+        state.timestamps.splice(index, 1);
+        state.stepSizes.splice(index, 1);
+        state.activeIndex = -1;
+        render();
+        emitChange();
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function seekTo(timestamp) {
+    if (!video) return;
+    video.pause();
+    requestVideoSeek(timestamp);
+    if (pendingVideoSeek === null && !video.seeking) updateActive(video.currentTime);
+  }
+
+  function adjustTimestamp(index, delta, { seek = false } = {}) {
+    if (setTimestampAtIndex(index, state.timestamps[index] + delta, { seek, rerender: false })) updateMarkerDisplay(index);
+  }
+
+  function beginDrag(event, index) {
+    event.preventDefault();
+    const bar = event.currentTarget;
+    const pointerId = event.pointerId;
+    let changed = false;
+    state.dragging = true;
+    selectMarker(index);
+    bar.setPointerCapture(pointerId);
+
+    const updateAtClientX = (clientX) => {
+      const rect = track.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const candidate = Number((ratio * state.duration).toFixed(3));
+      const { previous, next } = getNeighborBoundaries(index);
+      if ((previous !== undefined && candidate <= previous) || (next !== undefined && candidate >= next)
+        || Math.abs(candidate - state.timestamps[index]) < 0.001) return false;
+      if (video) video.pause();
+      state.timestamps[index] = candidate;
+      updateMarkerDisplay(index);
+      requestVideoSeek(candidate);
+      changed = true;
+      return true;
+    };
+    const move = (moveEvent) => updateAtClientX(moveEvent.clientX);
+    const end = (endEvent) => {
+      if (endEvent.type === 'pointerup') updateAtClientX(endEvent.clientX);
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', end);
+      bar.removeEventListener('pointercancel', end);
+      if (bar.hasPointerCapture(pointerId)) bar.releasePointerCapture(pointerId);
+      state.dragging = false;
+      if (changed) { render(); applyPendingVideoSeek(); emitChange(); }
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+  }
+
+  function updateActive(currentTime) {
+    currentTimeLabel.textContent = `${currentTime.toFixed(2)}s`;
+    if (state.dragging) return;
+    let nextIndex = -1;
+    let nearestDistance = 0.2;
+    state.timestamps.forEach((timestamp, index) => {
+      const distance = Math.abs(timestamp - currentTime);
+      if (distance <= nearestDistance) { nearestDistance = distance; nextIndex = index; }
+    });
+    if (nextIndex !== state.activeIndex) { state.activeIndex = nextIndex; render(); }
+  }
+
+  addButton.addEventListener('click', () => {
+    if (!state.duration || !video) return;
+    const timestamp = Number(video.currentTime.toFixed(2));
+    if (state.timestamps.some((existing) => Math.abs(existing - timestamp) < 0.05)) return;
+    const insertIndex = state.timestamps.findIndex((existing) => existing > timestamp);
+    const targetIndex = insertIndex === -1 ? state.timestamps.length : insertIndex;
+    state.timestamps.splice(targetIndex, 0, timestamp);
+    state.stepSizes.splice(targetIndex, 0, '0.4');
+    state.activeIndex = targetIndex;
+    render();
+    emitChange();
+  });
+
+  const listen = (type, fn) => { video.addEventListener(type, fn); videoListeners.push([type, fn]); };
+  render();
+
+  return {
+    bindVideo(el) {
+      this.unbindVideo();
+      video = el;
+      listen('timeupdate', () => updateActive(video.currentTime));
+      listen('seeking', () => updateActive(video.currentTime));
+      listen('seeked', () => { applyPendingVideoSeek(); if (pendingVideoSeek === null && !video.seeking) updateActive(video.currentTime); });
+    },
+    unbindVideo() {
+      if (video) videoListeners.forEach(([type, fn]) => video.removeEventListener(type, fn));
+      videoListeners = []; video = null; pendingVideoSeek = null;
+    },
+    hasTimestamps: () => state.timestamps.length > 0,
+    getTimestamps: () => [...state.timestamps],
+    setDuration(next) { state.duration = next; addButton.disabled = !next; },
+    setTimestamps(timestamps) {
+      if (!Array.isArray(timestamps)) return false;
+      state.timestamps = [...new Set(timestamps.map(Number).filter(Number.isFinite).map(clampTime).map((t) => Number(t.toFixed(3))))].sort((a, b) => a - b);
+      state.stepSizes = state.timestamps.map(() => '0.4');
+      state.activeIndex = -1;
+      render();
+      emitChange();
+      return true;
+    },
+    clear() { state.timestamps = []; state.stepSizes = []; state.activeIndex = -1; render(); emitChange(); },
+  };
+}
+
+// ====================================================================================================
+// The project: one upload field, one swipeable card per video
+// ====================================================================================================
 export function mountProject(root, options = {}) {
   const max = options.maxVideos || MAX_DEFAULT;
-  const videos = [];
+  const videos = [];                    // { id, file, url, duration, slide, timeline, status, error, busy }
   let projectId = rid('p');
   let current = 0;
   let locked = false;
@@ -65,14 +310,16 @@ export function mountProject(root, options = {}) {
       const url = URL.createObjectURL(file);
       try {
         const duration = await readDuration(url);
-        videos.push({ id: rid('v'), file, url, duration, stamps: [], status: '', error: false, busy: false });
+        const video = { id: rid('v'), file, url, duration, status: '', error: false, busy: false };
+        buildCard(video);
+        videos.push(video);
       } catch (_) {
         URL.revokeObjectURL(url);
         say(`"${file.name}" can't be read by this browser, so it was not added.`);
       }
     }
     if (skipped) say(`${skipped} video${skipped > 1 ? 's were' : ' was'} already added.`);
-    build();
+    layout();
     if (videos.length) go(videos.length > firstNew ? firstNew : current);
     changed();
   }
@@ -82,140 +329,99 @@ export function mountProject(root, options = {}) {
     const url = URL.createObjectURL(file);
     let duration;
     try { duration = await readDuration(url); } catch (_) { URL.revokeObjectURL(url); say("That video can't be read by this browser."); return; }
-    let keep = video.stamps.length > 0 && Math.abs(duration - video.duration) <= 1;
+    const old = video.timeline.getTimestamps();
+    let keep = old.length > 0 && Math.abs(duration - video.duration) <= 1;
     if (keep) keep = window.confirm('Keep your timeline marks for the new video?');
     URL.revokeObjectURL(video.url);
-    Object.assign(video, { file, url, duration, stamps: keep ? video.stamps.filter((t) => t <= duration) : [], status: '', error: false });
-    build(); go(videos.indexOf(video)); changed();
+    Object.assign(video, { file, url, duration, status: '', error: false });
+    video.slide.querySelector('.pj-name').textContent = file.name;
+    video.timeline.setDuration(duration);
+    video.timeline.setTimestamps(keep ? old.filter((t) => t <= duration) : []);
+    const player = video.slide.querySelector('video');
+    if (player) player.src = url;
+    go(videos.indexOf(video)); changed();
   }
 
   function removeVideo(video) {
-    if (video.stamps.length && !window.confirm(`Remove this video and its ${video.stamps.length} mark${video.stamps.length > 1 ? 's' : ''}?`)) return;
+    const marks = video.timeline.getTimestamps().length;
+    if (marks && !window.confirm(`Remove this video and its ${marks} mark${marks > 1 ? 's' : ''}?`)) return;
+    video.timeline.unbindVideo();
     URL.revokeObjectURL(video.url);
+    video.slide.remove();
     videos.splice(videos.indexOf(video), 1);
     current = Math.min(current, Math.max(0, videos.length - 1));
-    build(); go(current); changed();
+    layout(); go(current); changed();
   }
 
-  // ------------------------------------------------------------------ building the cards
-  function build() {
+  // ------------------------------------------------------------------ one card
+  function buildCard(video) {
+    const s = document.createElement('section');
+    s.className = 'pj-slide'; s.dataset.id = video.id;
+    s.innerHTML = `
+      <header class="pj-head"><div class="pj-title"><div class="pj-name">${esc(video.file.name)}</div><div class="pj-meta"></div></div></header>
+      <div class="video-preview-card">
+        <div class="video-preview-actions">
+          <button type="button" class="preview-action-btn pj-replace">Replace</button>
+          <button type="button" class="preview-action-btn preview-action-danger pj-delete">Delete</button>
+        </div>
+      </div>
+      <div class="timeline-section">
+        <div class="timeline-toolbar">
+          <strong>Headshot timeline</strong>
+          <span class="timeline-time">0.00s</span>
+          <button class="timeline-add js-detect" type="button">Find headshots</button>
+          <button class="timeline-add js-add-bar" type="button">Add bar</button>
+        </div>
+        <div class="timeline-track"><span class="timeline-empty">Add bars at headshot moments</span></div>
+        <p class="headshot-detection-status" role="status" aria-live="polite"></p>
+        <ul class="timestamp-list" aria-label="Headshot timestamps"></ul>
+      </div>`;
+    slides.appendChild(s);
+    video.slide = s;
+    video.timeline = createTimeline(s, video.duration, changed);
+    s.querySelector('.pj-replace').addEventListener('click', () => { if (!locked) { replaceTarget = video; replaceInput.value = ''; replaceInput.click(); } });
+    s.querySelector('.pj-delete').addEventListener('click', () => { if (!locked) removeVideo(video); });
+    s.querySelector('.js-detect').addEventListener('click', () => { if (!locked && !video.busy && options.onFind) options.onFind(video); });
+  }
+
+  // dots + counters, after cards were added or removed
+  function layout() {
     stage.hidden = videos.length === 0;
     $('pjDrop').hidden = videos.length > 0;
-    slides.innerHTML = '';
     dots.innerHTML = '';
     videos.forEach((video, i) => {
-      const s = document.createElement('section');
-      s.className = 'pj-slide'; s.dataset.id = video.id;
-      s.innerHTML = `
-        <header class="pj-head">
-          <div class="pj-title"><div class="pj-name">${esc(video.file.name)}</div><div class="pj-meta"></div></div>
-          <div class="pj-actions"><button type="button" class="pj-btn pj-replace">Replace</button><button type="button" class="pj-btn pj-danger pj-delete">Delete</button></div>
-        </header>
-        <div class="pj-video"></div>
-        <div class="pj-toolbar"><strong>Headshot timeline</strong><span class="pj-time">0.0s</span>
-          <button type="button" class="pj-btn pj-find">Find headshots</button><button type="button" class="pj-btn pj-addbar">Add bar</button></div>
-        <div class="pj-track"><span class="pj-empty">Add bars at headshot moments</span><i class="pj-playhead"></i></div>
-        <p class="pj-status" role="status"></p>
-        <ul class="pj-list"></ul>`;
-      slides.appendChild(s);
       const dot = document.createElement('button');
       dot.type = 'button'; dot.className = 'pj-dot'; dot.setAttribute('aria-label', `Video ${i + 1}`);
       dot.addEventListener('click', () => go(i));
       dots.appendChild(dot);
-      wire(s, video);
     });
     refreshMeta();
-  }
-
-  function wire(slide, video) {
-    const track = slide.querySelector('.pj-track');
-    const time = slide.querySelector('.pj-time');
-    const playhead = slide.querySelector('.pj-playhead');
-    const el = () => slide.querySelector('video');
-    const pos = (t) => `${Math.min(100, Math.max(0, (t / video.duration) * 100))}%`;
-    const seek = (t) => { const v = el(); if (v) v.currentTime = Math.max(0, Math.min(video.duration, t)); playhead.style.left = pos(t); time.textContent = `${round1(t)}s`; };
-    const tAt = (event) => { const r = track.getBoundingClientRect(); return round1(((event.clientX - r.left) / r.width) * video.duration); };
-
-    slide.querySelector('.pj-replace').addEventListener('click', () => { if (!locked) { replaceTarget = video; replaceInput.value = ''; replaceInput.click(); } });
-    slide.querySelector('.pj-delete').addEventListener('click', () => { if (!locked) removeVideo(video); });
-    slide.querySelector('.pj-addbar').addEventListener('click', () => {
-      const v = el(); const t = round1(v ? v.currentTime : 0);
-      if (!video.stamps.some((s) => Math.abs(s - t) < 0.2)) { video.stamps.push(t); video.stamps.sort((a, b) => a - b); }
-      draw(); changed();
-    });
-    slide.querySelector('.pj-find').addEventListener('click', () => { if (!locked && !video.busy && options.onFind) options.onFind(video); });
-
-    // dragging on the empty track scrubs the video; dragging a bar moves that bar. The track keeps its own touches,
-    // so scrubbing never swipes the carousel.
-    let drag = null;
-    track.addEventListener('pointerdown', (event) => {
-      if (locked) return;
-      const bar = event.target.closest('.pj-bar-mark');
-      track.setPointerCapture(event.pointerId);
-      drag = { bar: bar ? Number(bar.dataset.i) : -1, moved: false, startX: event.clientX };
-      if (!bar) seek(tAt(event));
-    });
-    track.addEventListener('pointermove', (event) => {
-      if (!drag) return;
-      if (Math.abs(event.clientX - drag.startX) > 3) drag.moved = true;
-      const t = tAt(event);
-      if (drag.bar >= 0 && drag.moved) { video.stamps[drag.bar] = Math.max(0, Math.min(video.duration, t)); draw(true); seek(video.stamps[drag.bar]); }
-      else if (drag.bar < 0) seek(t);
-    });
-    const finish = () => {
-      if (!drag) return;
-      if (drag.bar >= 0) {
-        if (drag.moved) { video.stamps = [...new Set(video.stamps.map(round1))].sort((a, b) => a - b); draw(); changed(); }
-        else seek(video.stamps[drag.bar]);
-      }
-      drag = null;
-    };
-    track.addEventListener('pointerup', finish);
-    track.addEventListener('pointercancel', finish);
-
-    slide._seek = seek;
-    slide._draw = draw;
-    slide._attach = () => {
-      if (slide.querySelector('video')) return;
-      const v = document.createElement('video');
-      v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = video.url;
-      v.addEventListener('timeupdate', () => { playhead.style.left = pos(v.currentTime); time.textContent = `${round1(v.currentTime)}s`; });
-      slide.querySelector('.pj-video').appendChild(v);
-    };
-    slide._detach = () => { const v = el(); if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } };
-
-    function draw(live) {
-      track.querySelectorAll('.pj-bar-mark').forEach((b) => b.remove());
-      slide.querySelector('.pj-empty').style.display = video.stamps.length ? 'none' : 'grid';
-      video.stamps.forEach((t, i) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'pj-bar-mark'; b.dataset.i = i; b.style.left = pos(t); b.setAttribute('aria-label', `Mark at ${t} seconds`);
-        track.appendChild(b);
-      });
-      const list = slide.querySelector('.pj-list');
-      list.innerHTML = '';
-      if (!live) video.stamps.forEach((t, i) => {
-        const li = document.createElement('li');
-        li.innerHTML = `<button type="button" class="pj-go">${t.toFixed(1)}s</button><button type="button" class="pj-x" aria-label="Delete mark">✕</button>`;
-        li.querySelector('.pj-go').addEventListener('click', () => seek(t));
-        li.querySelector('.pj-x').addEventListener('click', () => { if (locked) return; video.stamps.splice(i, 1); draw(); changed(); });
-        list.appendChild(li);
-      });
-    }
-    draw();
   }
 
   // ------------------------------------------------------------------ moving between cards
   function go(index) {
     if (!videos.length) return;
     current = Math.max(0, Math.min(videos.length - 1, index));
-    const target = slides.children[current];
-    if (target) slides.scrollTo({ left: target.offsetLeft - slides.offsetLeft, behavior: 'smooth' });
+    const target = videos[current].slide;
+    slides.scrollTo({ left: target.offsetLeft - slides.offsetLeft, behavior: 'smooth' });
     activate();
   }
 
   function activate() {
-    [...slides.children].forEach((s, i) => (i === current ? s._attach && s._attach() : s._detach && s._detach()));   // only the card on screen holds a video
+    videos.forEach((video, i) => {
+      const card = video.slide.querySelector('.video-preview-card');
+      const existing = card.querySelector('video');
+      if (i === current) {
+        if (existing) return;
+        const v = document.createElement('video');                     // only the card on screen holds a video
+        v.className = 'video-preview-player'; v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = video.url;
+        card.insertBefore(v, card.firstChild);
+        video.timeline.bindVideo(v);
+      } else if (existing) {
+        video.timeline.unbindVideo();
+        existing.pause(); existing.removeAttribute('src'); existing.load(); existing.remove();
+      }
+    });
     [...dots.children].forEach((d, i) => d.classList.toggle('on', i === current));
     $('pjPrev').disabled = current <= 0;
     $('pjNext').disabled = current >= videos.length - 1;
@@ -238,19 +444,18 @@ export function mountProject(root, options = {}) {
     if (count) count.textContent = `${videos.length} / ${max}`;
     $('pjCount').textContent = videos.length ? `Video ${current + 1} of ${videos.length}` : '';
     videos.forEach((video, i) => {
-      const slide = slides.children[i];
-      if (!slide) return;
-      const ready = video.stamps.length > 0;
-      slide.querySelector('.pj-meta').textContent = `${fmt(video.duration)} · ${ready ? video.stamps.length + ' mark' + (video.stamps.length > 1 ? 's' : '') : 'needs marks'}`;
-      slide.classList.toggle('pj-ready', ready);
-      const status = slide.querySelector('.pj-status');
+      const slide = video.slide;
+      const marks = video.timeline.getTimestamps().length;
+      slide.querySelector('.pj-meta').textContent = `${fmtLen(video.duration)} · ${marks ? marks + ' mark' + (marks > 1 ? 's' : '') : 'needs marks'}`;
+      slide.classList.toggle('pj-ready', marks > 0);
+      const status = slide.querySelector('.headshot-detection-status');
       status.textContent = video.status || '';
       status.classList.toggle('error', !!video.error);
-      slide.querySelector('.pj-find').disabled = locked || video.busy;
-      slide.querySelector('.pj-find').textContent = video.busy ? 'Finding…' : 'Find headshots';
-      slide.querySelector('.pj-addbar').disabled = locked;
-      slide._draw && slide._draw();
-      dots.children[i] && dots.children[i].classList.toggle('done', ready);
+      const detect = slide.querySelector('.js-detect');
+      detect.disabled = locked || video.busy || !video.duration;
+      detect.textContent = video.busy ? 'Detecting…' : 'Find headshots';
+      slide.querySelector('.js-add-bar').disabled = locked || !video.duration;
+      if (dots.children[i]) dots.children[i].classList.toggle('done', marks > 0);
     });
   }
 
@@ -266,14 +471,14 @@ export function mountProject(root, options = {}) {
   return {
     get projectId() { return projectId; },
     newProject() { projectId = rid('p'); },
-    getVideos: () => videos.map((v) => ({ id: v.id, file: v.file, name: v.file.name, duration: v.duration, stamps: [...v.stamps] })),
+    getVideos: () => videos.map((v) => ({ id: v.id, file: v.file, name: v.file.name, duration: v.duration, stamps: v.timeline.getTimestamps() })),
     getFiles: () => new Map(videos.map((v) => [v.id, v.file])),
     hasVideos: () => videos.length > 0,
-    hasStamps: () => videos.some((v) => v.stamps.length > 0),
-    setStamps(id, stamps) { const v = byId(id); if (!v) return; v.stamps = [...new Set([...v.stamps, ...stamps.map(round1)])].filter((t) => t >= 0 && t <= v.duration).sort((a, b) => a - b); changed(); },
+    hasStamps: () => videos.some((v) => v.timeline.hasTimestamps()),
+    setStamps(id, stamps) { const v = byId(id); if (v) v.timeline.setTimestamps(stamps); },        // like the original: detection replaces the bars
     setStatus(id, text, isError = false) { const v = byId(id); if (v) { v.status = text; v.error = isError; refreshMeta(); } },
     setBusy(id, busy) { const v = byId(id); if (v) { v.busy = busy; refreshMeta(); } },
     setLocked(value) { locked = value; root.classList.toggle('pj-locked', value); refreshMeta(); },
-    clear() { videos.forEach((v) => URL.revokeObjectURL(v.url)); videos.length = 0; current = 0; build(); changed(); },
+    clear() { videos.forEach((v) => { v.timeline.unbindVideo(); URL.revokeObjectURL(v.url); }); videos.length = 0; slides.innerHTML = ''; current = 0; layout(); changed(); },
   };
 }
