@@ -1,50 +1,63 @@
-// detect_worker.js - runs in a Web Worker (delivered by the server when the user taps Auto Detect).
-// Looks at small areas of sampled frames with OpenCV and returns raw numbers. The server decides what is a headshot.
-import cvModule from '@techstark/opencv-js';
+// detect_worker.js - runs in a Web Worker. Cuts the small top-centre box out of sampled frames and hands the
+// pictures over in small batches. Recognising them happens on the server.
 import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
-import { WindowScorer, grayFromRgba, loadOpenCV, sampleTimes, scaleRegion } from './detect_core.js';
 
-let opencv = null;
+let resume = null;
+
+// one batch: repeated [float32 seconds][uint32 length][image bytes]
+async function send(items, first, final) {
+  const parts = [];
+  for (const { t, blob } of items) {
+    const head = new DataView(new ArrayBuffer(8));
+    head.setFloat32(0, t, true); head.setUint32(4, blob.size, true);
+    parts.push(head.buffer, blob);
+  }
+  const buffer = await new Blob(parts).arrayBuffer();
+  const answered = new Promise((resolve) => { resume = resolve; });
+  self.postMessage({ type: 'batch', first, final, buffer }, [buffer]);
+  await answered;                       // decoding waits for the upload, so crops never pile up in memory
+}
 
 self.onmessage = async (event) => {
+  if (event.data.type === 'ack') { resume(); return; }
   const { file, settings } = event.data;
   try {
-    if (!opencv) opencv = loadOpenCV(cvModule);
-    const { cv } = await opencv;
-
     const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('That file has no video.');
     if (!(await track.canDecode())) throw new Error('This device cannot read that video format.');
-    const width = await track.getDisplayWidth(), height = await track.getDisplayHeight();
+    const w = await track.getDisplayWidth(), h = await track.getDisplayHeight();
     const duration = await input.computeDuration();
     const stats = await track.computePacketStats(200);
     const fps = stats.averagePacketRate > 1 ? stats.averagePacketRate : 30;
 
-    const roi = scaleRegion(settings.roi, settings.ref, width, height);
-    const strip = scaleRegion(settings.strip, settings.ref, width, height);
-    const [rx1, rx2, ry1, ry2] = roi, [sx1, sx2, sy1, sy2] = strip;
-    if (rx2 <= rx1 || ry2 <= ry1 || sx2 <= sx1 || sy2 <= sy1 || sx2 > width || sy2 > height) {
-      throw new Error('This video is too small for headshot detection.');
-    }
+    // the same box as test.py
+    const s = h / settings.ref_h;
+    const x1 = Math.trunc(w / 2 - settings.half_w * s), x2 = Math.trunc(w / 2 + settings.half_w * s);
+    const y1 = Math.trunc(settings.y1 * s), y2 = Math.trunc(settings.y2 * s);
+    if (x1 < 0 || x2 > w || y2 > h || x2 - x1 < 8 || y2 - y1 < 8) throw new Error('This video is too small for headshot detection.');
 
-    const times = sampleTimes(duration, fps, settings.interval);
-    if (times.length > settings.max_windows + 10) throw new Error('That video is too long to analyse in one go.');
-    const selfMatch = rx1 >= sx1 && rx2 <= sx2 && ry1 >= sy1 && ry2 <= sy2;     // the marker box lies inside the strip
-    const scorer = new WindowScorer(cv, settings, { selfMatch });
+    const step = Math.max(1, Math.round(fps / settings.fps));
+    const times = [];
+    for (let f = 0; f < Math.floor(duration * fps); f += step) times.push(f / fps);
+
+    const box = new OffscreenCanvas(x2 - x1, y2 - y1), ctx = box.getContext('2d');
     const sink = new CanvasSink(track, { poolSize: 2 });
-    let index = 0, skipped = 0;
+    let items = [], first = 0, index = 0, skipped = 0;
     for await (const wrapped of sink.canvasesAtTimestamps(times)) {
-      index += 1;
+      const t = times[index++];
       if (!wrapped) { skipped += 1; continue; }
-      const ctx = wrapped.canvas.getContext('2d');
-      const roiPixels = ctx.getImageData(rx1, ry1, rx2 - rx1, ry2 - ry1);
-      const stripPixels = ctx.getImageData(sx1, sy1, sx2 - sx1, sy2 - sy1);
-      scorer.addSample(grayFromRgba(cv, roiPixels.data, rx2 - rx1, ry2 - ry1), grayFromRgba(cv, stripPixels.data, sx2 - sx1, sy2 - sy1));
-      if (index % 8 === 0) self.postMessage({ type: 'progress', progress: Math.min(0.99, index / times.length) });
+      ctx.drawImage(wrapped.canvas, x1, y1, x2 - x1, y2 - y1, 0, 0, x2 - x1, y2 - y1);
+      items.push({ t, blob: await box.convertToBlob({ type: 'image/jpeg', quality: settings.quality }) });
+      if (items.length === settings.batch) {
+        await send(items, first, false);
+        first += items.length; items = [];
+        self.postMessage({ type: 'progress', progress: Math.min(0.99, index / times.length) });
+      }
     }
     if (skipped > times.length * 0.05) throw new Error('Some of that video could not be read.');
-    self.postMessage({ type: 'result', windows: scorer.finish(), duration });
+    await send(items, first, true);
+    self.postMessage({ type: 'result' });
   } catch (err) {
     self.postMessage({ type: 'error', message: (err && err.message) || 'Detection failed.' });
   }

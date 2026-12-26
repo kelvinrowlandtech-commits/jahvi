@@ -41,7 +41,7 @@ REFUNDS_PER_DAY = 3          # reported failed exports refunded per account per 
 DETECT_HOLD_MINUTES = 30     # the held credits wait this long for an export to be requested
 DETECT_MAX_VIDEOS = 10       # videos in one project
 DETECT_MAX_RUNS = 40         # detection submissions per hold
-DETECT_MAX_WINDOWS = 6000    # windows in one submission (~30 min of video)
+DETECT_MAX_BATCH = 60        # crops in one upload
 DETECT_MAX_SECONDS = 3 * 3600  # total seconds of footage in one project
 
 # --- Plan limits -----------------------------------------------------------------------------
@@ -50,20 +50,16 @@ PLAN_MAX_CLIPS = 3000
 PLAN_TOKEN_HOURS = 6         # how long an issued export token is remembered
 BEAT_SET_HOURS = 24          # analysed songs are remembered this long
 
-# --- Headshot detection (the browser measures, the server decides) -----------------------------
+# --- Headshot detection (the phone crops, the server recognises) ---------------------------------
+DETECTOR_DIR = BASE_DIR / "detectors"   # mnv3.onnx + templates/  (never served to the browser)
+MODEL_DIR = BASE_DIR / "models"         # beat.onnx  (sent to logged-in phones and cached there)
+HEAD_THRESHOLD = 0.75                   # from test.py
+HEAD_FPS = 10                           # checks per second, from test.py
+HEAD_MERGE_GAP = 1.0                    # from test.py
+HEAD_ROI = {"ref_h": 576, "half_w": 52, "y1": 54, "y2": 126}   # base box, top centre, scaled by video height
+HEAD_JPEG_QUALITY = 0.95
+HEAD_CONCURRENT = 2                     # batches recognised at the same time; others queue
 DETECT_SHIFT_BACK = 0.5
-DETECT_REF_W, DETECT_REF_H = 1024, 576
-DETECT_ROI = (485, 540, 72, 102)        # x1, x2, y1, y2 on the reference frame (the marker)
-DETECT_STRIP = (380, 640, 0, 200)       # where the marker is searched for
-DETECT_INTERVAL = 0.3                   # seconds between sampled frames
-DETECT_WINDOW_SECONDS = 2               # a window spans this many seconds of samples
-DETECT_CONTRAST_MIN = 50
-DETECT_AVG1_MIN = 40
-DETECT_AVG2_STATIC = 80
-DETECT_MERGE_GAP = 1.0
-# The phone skips windows whose marker picture is flatter than this (saves work). It is deliberately LOWER than
-# DETECT_CONTRAST_MIN, so the real rule stays secret and nothing that could pass is ever skipped.
-DETECT_SKIP_CONTRAST = 30
 
 # --- Cutting knobs (shared by all 3 pages) -----------------------------------------------------
 TAIL = 0.7           # seconds always kept AFTER a headshot stamp
@@ -79,9 +75,8 @@ RELAXED_MARGINS = (CLEAN_MARGIN, 0.5, 0.25, 0.0)
 # --- Beat Sync ---------------------------------------------------------------------------------
 MIN_BEAT_GAP = 1.2       # beats closer than this to the last used beat are merged away
 MAX_INTRO_SECONDS = 4.0  # if the first beat is later than this, the edit starts earlier in the song
-BEAT_W_BASS, BEAT_W_RMS, BEAT_W_ONSET = 0.45, 0.30, 0.25
-BEAT_KEEP_PERCENTILE = 75
-BEAT_MIN_SPACING = 0.5
+BEAT_GAP = 1.5           # from beat.py: minimum seconds between hits
+BEAT_EVERY = 3.0         # from beat.py: at most about 1 hit per this many seconds
 
 # --- Output ------------------------------------------------------------------------------------
 RATIO_SIZES = {"9:16": (576, 768), "1:1": (1080, 1080), "16:9": (1920, 660)}

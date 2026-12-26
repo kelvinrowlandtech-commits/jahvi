@@ -8,6 +8,7 @@ PyJWT
 argon2-cffi
 requests
 numpy
-scipy
-librosa
+pillow
+onnxruntime
+opencv-python-headless
 pillow

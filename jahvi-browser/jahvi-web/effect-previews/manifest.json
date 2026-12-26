@@ -1,0 +1,202 @@
+{
+ "rage--blood-red": {
+  "frame": "kill_1.jpg",
+  "v": "7dfbe4b0"
+ },
+ "rage--red-flash": {
+  "frame": "kill_2.jpg",
+  "v": "eaee0a2d"
+ },
+ "cinematic--teal-noir": {
+  "frame": "kill_3.jpg",
+  "v": "04c43fd5"
+ },
+ "funk--neon-pop": {
+  "frame": "kill_1.jpg",
+  "v": "0c43193d"
+ },
+ "rage--crimson-night": {
+  "frame": "kill_2.jpg",
+  "v": "2a1abd95"
+ },
+ "rage--inferno": {
+  "frame": "kill_3.jpg",
+  "v": "bb309221"
+ },
+ "rage--ember-glow": {
+  "frame": "kill_1.jpg",
+  "v": "8c948c99"
+ },
+ "rage--demon-mode": {
+  "frame": "kill_2.jpg",
+  "v": "32f06db0"
+ },
+ "rage--scarlet-punch": {
+  "frame": "kill_3.jpg",
+  "v": "18cd7b4a"
+ },
+ "rage--lava-core": {
+  "frame": "kill_1.jpg",
+  "v": "d8fb8565"
+ },
+ "rage--war-paint": {
+  "frame": "kill_2.jpg",
+  "v": "6f3a9c70"
+ },
+ "rage--sunset-fury": {
+  "frame": "kill_3.jpg",
+  "v": "55c9c6e8"
+ },
+ "rage--blood-moon": {
+  "frame": "kill_1.jpg",
+  "v": "ea990f40"
+ },
+ "rage--berserk": {
+  "frame": "kill_2.jpg",
+  "v": "8bb2a2f2"
+ },
+ "cinematic--teal-orange": {
+  "frame": "kill_3.jpg",
+  "v": "61657a27"
+ },
+ "cinematic--silver-screen": {
+  "frame": "kill_1.jpg",
+  "v": "b69d7c82"
+ },
+ "cinematic--hard-noir": {
+  "frame": "kill_2.jpg",
+  "v": "e5d8dc5a"
+ },
+ "cinematic--bleach-bypass": {
+  "frame": "kill_3.jpg",
+  "v": "a7e3509e"
+ },
+ "cinematic--midnight-blue": {
+  "frame": "kill_1.jpg",
+  "v": "96fb7f49"
+ },
+ "cinematic--golden-hour": {
+  "frame": "kill_2.jpg",
+  "v": "54f8082c"
+ },
+ "cinematic--matte-film": {
+  "frame": "kill_3.jpg",
+  "v": "f987e7bd"
+ },
+ "cinematic--emerald-city": {
+  "frame": "kill_1.jpg",
+  "v": "a402d5d8"
+ },
+ "cinematic--deep-shadow": {
+  "frame": "kill_2.jpg",
+  "v": "87cf1a7a"
+ },
+ "cinematic--dream-haze": {
+  "frame": "kill_3.jpg",
+  "v": "8d574450"
+ },
+ "cinematic--steel-grit": {
+  "frame": "kill_1.jpg",
+  "v": "b5779d24"
+ },
+ "cinematic--royal-dusk": {
+  "frame": "kill_2.jpg",
+  "v": "bb52ce44"
+ },
+ "funk--acid-green": {
+  "frame": "kill_3.jpg",
+  "v": "0763d74e"
+ },
+ "funk--purple-haze": {
+  "frame": "kill_1.jpg",
+  "v": "a1215186"
+ },
+ "funk--candy-pop": {
+  "frame": "kill_2.jpg",
+  "v": "7750c3a1"
+ },
+ "funk--electric-blue": {
+  "frame": "kill_3.jpg",
+  "v": "332bb3cd"
+ },
+ "funk--alien-vision": {
+  "frame": "kill_1.jpg",
+  "v": "ab569f6c"
+ },
+ "funk--vapor-wave": {
+  "frame": "kill_2.jpg",
+  "v": "dfa0137e"
+ },
+ "funk--toxic-lime": {
+  "frame": "kill_3.jpg",
+  "v": "f6292441"
+ },
+ "funk--magenta-rush": {
+  "frame": "kill_1.jpg",
+  "v": "2c0f3114"
+ },
+ "funk--disco-fever": {
+  "frame": "kill_2.jpg",
+  "v": "5015c3b7"
+ },
+ "funk--inverse-world": {
+  "frame": "kill_3.jpg",
+  "v": "379ec027"
+ },
+ "funk--sugar-mint": {
+  "frame": "kill_1.jpg",
+  "v": "af09a156"
+ },
+ "funk--laser-night": {
+  "frame": "kill_2.jpg",
+  "v": "67180800"
+ },
+ "frost--ice-cold": {
+  "frame": "kill_3.jpg",
+  "v": "bba0c6fc"
+ },
+ "frost--arctic-white": {
+  "frame": "kill_1.jpg",
+  "v": "51f1f6b6"
+ },
+ "frost--frostbite": {
+  "frame": "kill_2.jpg",
+  "v": "06b1f46a"
+ },
+ "frost--glacier": {
+  "frame": "kill_3.jpg",
+  "v": "1877a68f"
+ },
+ "frost--snow-noir": {
+  "frame": "kill_1.jpg",
+  "v": "77c08859"
+ },
+ "frost--blue-fire": {
+  "frame": "kill_2.jpg",
+  "v": "94edc87e"
+ },
+ "retro--old-sepia": {
+  "frame": "kill_3.jpg",
+  "v": "b255bbfe"
+ },
+ "retro--vhs-fade": {
+  "frame": "kill_1.jpg",
+  "v": "cbf021ed"
+ },
+ "retro--polaroid": {
+  "frame": "kill_2.jpg",
+  "v": "f99e2815"
+ },
+ "retro--game-boy": {
+  "frame": "kill_3.jpg",
+  "v": "071bf511"
+ },
+ "retro--seventies": {
+  "frame": "kill_1.jpg",
+  "v": "88588483"
+ },
+ "retro--arcade": {
+  "frame": "kill_2.jpg",
+  "v": "1474e95c"
+ }
+}

@@ -1,32 +1,36 @@
 """
 plan_routes.py - the server side of every action. The browser sends small facts (numbers, ids) and gets back
-decisions. Nothing here receives or returns a video or an audio file.
+decisions. No video or audio file ever arrives here, only small crops and numbers.
 
   POST /api/detect/start    hold 2 credits for a project (or restart its 30 min) and get the detection settings
-  POST /api/detect/scores   the browser's raw match scores -> headshot timestamps (the rules stay here)
-  POST /api/beats           the browser's 3 song curves -> a beat_id (beat times never leave the server)
+  POST /api/detect/crops    small top-centre crops -> headshot timestamps (model, templates, rules stay here)
+  POST /api/beats           model scores + 3 audio curves -> a beat_id (beat times never leave the server)
   POST /api/plan            the edit plan for ONE montage; charges 2 credits (or uses the held 2)
   POST /api/export/{t}/done|failed   closes an export; a real failure is refunded once
   GET  /api/effects, /api/songs      names only (effect code is sent inside a plan, only when used)
 """
+import asyncio
 import json
 import logging
 import math
-import random
 import re
+import struct
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 import assets
-import beat_features
+import beat_picker
 import config
+import headshot
 import planner
-from database import BeatSet, DetectionHold, EffectPreset, ExportToken, SongSuggestion, User, get_db
+from slugs import effect_slug
+from database import BeatSet, DetectionHold, EffectPreset, ExportToken, SessionLocal, SongSuggestion, User, get_db
 from me import get_current_user
 
 log = logging.getLogger("jahvi.plan")
@@ -116,100 +120,113 @@ def detect_start(body: DetectStart, user: User = Depends(get_current_user), db: 
     return {
         "hold": {"credits": hold.cost, "expires_at": hold.expires_at.isoformat(), "server_now": now.isoformat()},
         "balance": balance,
-        # what the browser must MEASURE. The thresholds that decide what counts as a headshot are not here.
-        "settings": {
-            "ref": [config.DETECT_REF_W, config.DETECT_REF_H],
-            "roi": list(config.DETECT_ROI),
-            "strip": list(config.DETECT_STRIP),
-            "interval": config.DETECT_INTERVAL,
-            "window_seconds": config.DETECT_WINDOW_SECONDS,
-            "max_windows": config.DETECT_MAX_WINDOWS,
-            "skip_contrast": config.DETECT_SKIP_CONTRAST,
-        },
+        # what the phone must crop. Model, templates and threshold are not here.
+        "settings": {**config.HEAD_ROI, "fps": config.HEAD_FPS, "quality": config.HEAD_JPEG_QUALITY,
+                     "batch": config.DETECT_MAX_BATCH},
     }
 
 
-class Window(BaseModel):
-    t: float
-    c: float                 # contrast of the template
-    s: list[float]           # match scores (0-100) against each frame of the window
+# hits of videos still being uploaded: {(hold id, video id): [next crop number, hit seconds]}
+# Kept in memory, so run ONE server process (the default uvicorn command does).
+_progress: dict = {}
+# the queue: waiting batches hold no server thread and no database connection
+_slots = asyncio.Semaphore(config.HEAD_CONCURRENT)
 
 
-class DetectScores(BaseModel):
-    project_id: str
-    video_id: str
-    windows: list[Window]
+def _read_crops(raw):
+    """Repeated: float32 seconds, uint32 length, image bytes."""
+    crops, i = [], 0
+    while i < len(raw):
+        if len(crops) >= config.DETECT_MAX_BATCH or i + 8 > len(raw):
+            raise ValueError("bad batch")
+        t, size = struct.unpack_from("<fI", raw, i)
+        i += 8
+        if not math.isfinite(t) or t < 0 or size > 200_000 or i + size > len(raw):
+            raise ValueError("bad batch")
+        crops.append((float(t), raw[i:i + size]))
+        i += size
+    return crops
 
 
-def headshots_from_windows(windows):
-    """The secret rules. Mirrors the original detector: contrast / first-average / static checks, then merge."""
-    first_n = max(1, int(1 / config.DETECT_INTERVAL) + 1)
-    hits = []
-    for w in windows:
-        if len(w.s) < 3 or not all(_finite(x) for x in w.s) or not _finite(w.t) or not _finite(w.c):
-            continue
-        avg1_scores = w.s[:first_n]
-        avg1 = sum(avg1_scores) / len(avg1_scores)
-        avg2 = sum(w.s) / len(w.s)
-        if w.c >= config.DETECT_CONTRAST_MIN and avg1 >= config.DETECT_AVG1_MIN and avg2 <= config.DETECT_AVG2_STATIC:
-            hits.append(round(w.t, 1))
-    merged = []
-    for ts in sorted(hits):
-        if not merged or ts - merged[-1] > config.DETECT_MERGE_GAP:
-            merged.append(ts)
-    return sorted({max(0.0, round(t - config.DETECT_SHIFT_BACK, 1)) for t in merged})
-
-
-@router.post("/api/detect/scores")
-def detect_scores(body: DetectScores, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    _check_id(body.project_id, "project")
-    if len(body.windows) > config.DETECT_MAX_WINDOWS:
-        raise HTTPException(400, "That video is too long to analyse in one go.")
+def _detect_batch(user_id, project_id, video_id, first, final, raw):
     now = utcnow()
-    hold = (db.query(DetectionHold)
-            .filter(DetectionHold.user_id == user.id, DetectionHold.project_id == body.project_id,
-                    DetectionHold.status == "held", DetectionHold.expires_at > now)
-            .order_by(DetectionHold.created_at.desc()).first())
-    if hold is None:
-        raise HTTPException(409, "Your detection session ran out. Press Auto Detect again.")
-    if body.video_id not in json.loads(hold.videos or "{}"):
-        raise HTTPException(400, "That video isn't part of this detection session.")
-    hold.runs += 1
-    if hold.runs > config.DETECT_MAX_RUNS:
+    with SessionLocal() as db:
+        hold = (db.query(DetectionHold)
+                .filter(DetectionHold.user_id == user_id, DetectionHold.project_id == project_id,
+                        DetectionHold.status == "held", DetectionHold.expires_at > now)
+                .order_by(DetectionHold.created_at.desc()).first())
+        if hold is None:
+            raise HTTPException(409, "Your detection session ran out. Press Auto Detect again.")
+        seconds = json.loads(hold.videos or "{}").get(video_id)
+        if seconds is None:
+            raise HTTPException(400, "That video isn't part of this detection session.")
+        key = (hold.id, video_id)
+        if first == 0:
+            if hold.runs >= config.DETECT_MAX_RUNS:
+                raise HTTPException(429, "That is a lot of detection runs for one project. Please export it now.")
+            hold.runs += 1
+            if len(_progress) > 2000:
+                _progress.clear()
+            _progress[key] = [0, []]
+        state = _progress.get(key)
+        if state is None or state[0] != first:
+            raise HTTPException(409, "Detection was interrupted. Press Find headshots again.")
+        expires = now + timedelta(minutes=config.DETECT_HOLD_MINUTES)
+        hold.expires_at = expires
         db.commit()
-        raise HTTPException(429, "That is a lot of detection runs for one project. Please export it now.")
-    hold.expires_at = now + timedelta(minutes=config.DETECT_HOLD_MINUTES)
-    db.commit()
-    stamps = headshots_from_windows(body.windows)
-    return {"timestamps": stamps, "count": len(stamps), "expires_at": hold.expires_at.isoformat(),
-            "server_now": now.isoformat()}
+    try:
+        crops = _read_crops(raw)
+        if first + len(crops) > seconds * config.HEAD_FPS * 1.6 + 30:
+            raise ValueError("more frames than the video has")
+        state[1] += headshot.hit_times(crops)
+    except (ValueError, struct.error):
+        raise HTTPException(400, "Those video frames could not be read.")
+    state[0] += len(crops)
+    out = {"expires_at": expires.isoformat(), "server_now": now.isoformat()}
+    if final:
+        found = headshot.stamps(_progress.pop(key)[1])
+        out.update(timestamps=found, count=len(found))
+    return out
+
+
+@router.post("/api/detect/crops")
+async def detect_crops(request: Request, project_id: str, video_id: str, first: int = 0, final: bool = False,
+                       user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user_id = user.id
+    db.close()                      # sign-in is checked; give the connection back before queueing
+    _check_id(project_id, "project")
+    _check_id(video_id, "video")
+    raw = await request.body()
+    if len(raw) > 6_000_000:
+        raise HTTPException(413, "That upload is too large.")
+    async with _slots:
+        return await run_in_threadpool(_detect_batch, user_id, project_id, video_id, first, final, raw)
 
 
 # ============================================================ beats
-class BeatsIn(BaseModel):
-    sr: int
-    hop: int
-    n: int
-    rms: str
-    bass: str
-    onset: str
-
-
-@router.post("/api/beats")
-def beats(body: BeatsIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def _save_beats(user_id, raw, samples):
     try:
-        times, song_seconds = beat_features.beats_from_payload(body.model_dump())
-    except beat_features.FeatureError as exc:
+        times, song_seconds = beat_picker.beats_from_bytes(raw, samples)
+    except beat_picker.FeatureError as exc:
         raise HTTPException(422, str(exc))
     if not times:
         raise HTTPException(422, "No clear beats were found in that song. Try a different one.")
-    db.query(BeatSet).filter(BeatSet.user_id == user.id,
-                             BeatSet.created_at < utcnow() - timedelta(hours=config.BEAT_SET_HOURS)
-                             ).delete(synchronize_session=False)
-    row = BeatSet(user_id=user.id, times=json.dumps(times), song_seconds=song_seconds)
-    db.add(row)
-    db.commit()
-    return {"beat_id": row.id, "count": len(times), "song_seconds": song_seconds}
+    with SessionLocal() as db:
+        db.query(BeatSet).filter(BeatSet.user_id == user_id,
+                                 BeatSet.created_at < utcnow() - timedelta(hours=config.BEAT_SET_HOURS)
+                                 ).delete(synchronize_session=False)
+        row = BeatSet(user_id=user_id, times=json.dumps(times), song_seconds=song_seconds)
+        db.add(row)
+        db.commit()
+        return {"beat_id": row.id, "count": len(times), "song_seconds": song_seconds}
+
+
+@router.post("/api/beats")
+async def beats(request: Request, samples: int, user: User = Depends(get_current_user)):
+    raw = await request.body()
+    if len(raw) > 1_000_000:
+        raise HTTPException(413, "Please use a song shorter than 20 minutes.")
+    return await run_in_threadpool(_save_beats, user.id, raw, samples)
 
 
 # ============================================================ the plan
@@ -229,7 +246,7 @@ class PlanIn(BaseModel):
     gap_value: float = 3.0
     max_gap: float = 3.0
     patch: bool = False
-    effect_class_ids: list[str] = []
+    effect_id: int | None = None
     autotitle: bool = False
     title_seconds: float = config.TITLE_DEFAULT_SECONDS
     beat_id: str | None = None
@@ -273,22 +290,18 @@ def _validate_videos(videos):
     return cleaned
 
 
-def _pick_effect(db, class_ids):
-    if not class_ids:
+def _load_effect(db, effect_id):
+    if effect_id is None:
         return None
-    rows = (db.query(EffectPreset)
-            .filter(EffectPreset.active.is_(True), EffectPreset.class_name.in_([str(c)[:60] for c in class_ids[:30]]),
-                    EffectPreset.shader_src != "").all())
-    random.shuffle(rows)
-    for row in rows:
-        try:
-            g, h = json.loads(row.global_params or "{}"), json.loads(row.headshot_params or "{}")
-        except ValueError:
-            log.warning("effect %s skipped: params are not valid JSON", row.id)
-            continue
-        if isinstance(g, dict) and isinstance(h, dict) and len(row.shader_src) < 20000:
-            return {"name": row.name, "src": row.shader_src, "global": g, "headshot": h}
-    return None
+    row = db.query(EffectPreset).filter(EffectPreset.id == effect_id, EffectPreset.active.is_(True),
+                                        EffectPreset.shader_src != "").first()
+    try:
+        g, h = json.loads(row.global_params or "{}"), json.loads(row.headshot_params or "{}")
+    except (AttributeError, ValueError):
+        g = h = None
+    if not (isinstance(g, dict) and isinstance(h, dict) and len(row.shader_src) < 20000):
+        raise HTTPException(422, "That effect isn't available. Please choose another.")
+    return {"name": row.name, "src": row.shader_src, "global": g, "headshot": h}
 
 
 def _output_fps(videos):
@@ -336,7 +349,7 @@ def make_plan(body: PlanIn, user: User = Depends(get_current_user), db: Session 
     if not clips or len(clips) > config.PLAN_MAX_CLIPS:
         raise HTTPException(422, "That edit would be too long. Mark fewer headshots or remove a video.")
 
-    effect = _pick_effect(db, body.effect_class_ids) if body.page != "extraction" else None
+    effect = _load_effect(db, body.effect_id) if body.page != "extraction" else None
     title = None
     if body.autotitle and body.page != "extraction":
         picked = assets.pick_title()
@@ -425,11 +438,11 @@ def export_failed(token: str, body: FailedIn, user: User = Depends(get_current_u
 
 # ============================================================ names only
 @router.get("/api/effects")
-def list_effect_classes(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = (db.query(EffectPreset.class_name, func.count(EffectPreset.id), func.min(EffectPreset.style))
-            .filter(EffectPreset.active.is_(True), EffectPreset.shader_src != "")
-            .group_by(EffectPreset.class_name).order_by(EffectPreset.class_name).all())
-    return {"classes": [{"id": n, "name": n, "description": s or "", "count": c} for n, c, s in rows]}
+def list_effects(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = (db.query(EffectPreset).filter(EffectPreset.active.is_(True), EffectPreset.shader_src != "")
+            .order_by(EffectPreset.hot.desc(), EffectPreset.class_name, EffectPreset.name).all())
+    return {"effects": [{"id": e.id, "name": e.name, "category": e.class_name, "hot": e.hot,
+                         "slug": effect_slug(e.class_name, e.name)} for e in rows]}
 
 
 @router.get("/api/songs")

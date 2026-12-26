@@ -82,6 +82,7 @@ class EffectPreset(Base):
     global_params = Column(Text, nullable=False, default="{}", server_default="{}")
     headshot_params = Column(Text, nullable=False, default="{}", server_default="{}")
     active = Column(Boolean, nullable=False, default=True)
+    hot = Column(Boolean, nullable=False, default=False, server_default="false")
 
 
 class SongSuggestion(Base):
@@ -150,6 +151,7 @@ def get_db():
 # Columns added after the first release. create_all() never alters an existing table, so these are
 # added here (idempotent, safe to run on every start).
 _COLUMN_UPGRADES = (
+    "ALTER TABLE effect_presets ADD COLUMN IF NOT EXISTS hot BOOLEAN NOT NULL DEFAULT false",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS has_purchased BOOLEAN NOT NULL DEFAULT false",
     "ALTER TABLE effect_presets ADD COLUMN IF NOT EXISTS shader_src TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE effect_presets ADD COLUMN IF NOT EXISTS global_params TEXT NOT NULL DEFAULT '{}'",

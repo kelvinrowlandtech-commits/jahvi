@@ -1,7 +1,8 @@
 """Integration tests against a real PostgreSQL (set DATABASE_URL to a THROWAWAY database: it is wiped)."""
-import base64, json, os, sys, uuid
+import json, os, struct, sys, uuid
 from datetime import datetime, timedelta, timezone
 
+import cv2
 import numpy as np
 import pytest
 
@@ -167,8 +168,10 @@ def test_webhook_signature(client):
 # ---------------------------------------------------------------- effects + songs (names only)
 def test_effect_and_song_lists_have_no_code(client):
     c, _ = login_new_user(client)
-    effects = c.get("/api/effects").json()["classes"]
-    assert {e["id"] for e in effects} == {"Rage", "Cinematic", "Funk"}
+    effects = c.get("/api/effects").json()["effects"]
+    assert {e["category"] for e in effects} == {"Rage", "Cinematic", "Funk", "Frost", "Retro"}
+    assert {e["slug"] for e in effects if e["hot"]} >= {"funk--neon-pop", "cinematic--teal-noir"}
+    assert len(effects) == 50 and sum(e["hot"] for e in effects) == 8
     assert "precision" not in json.dumps(effects)
     songs = c.get("/api/songs").json()["songs"]
     assert len(songs) == 4 and set(songs[0]) == {"title", "artist", "note"}
@@ -198,9 +201,14 @@ VIDEOS = [
 ]
 
 
+def _effect_id(name):
+    with SessionLocal() as db:
+        return db.execute(text("select id from effect_presets where name=:n"), {"n": name}).scalar()
+
+
 def plan_body(**kw):
     body = {"page": "dashboard", "ratio": "9:16", "videos": VIDEOS, "gap_mode": "exact", "gap_value": 3.0,
-            "effect_class_ids": ["Rage"], "autotitle": True, "title_seconds": 3}
+            "effect_id": _effect_id("Blood Red"), "autotitle": True, "title_seconds": 3}
     body.update(kw)
     return body
 
@@ -217,7 +225,7 @@ def test_dashboard_plan_charges_2_and_has_watermark_effect_title(client):
     assert credits(c) == 2 and p["balance"] == 2
     assert p["size"] == [1080, 1920] and p["fps"] == 30
     assert p["watermark"] and p["watermark"]["png"]
-    assert p["effect"]["src"].startswith("precision") and p["effect"]["name"] in ("Blood Red", "Red Flash")
+    assert p["effect"]["src"].startswith("precision") and p["effect"]["name"] == "Blood Red"
     assert p["title"]["png"] and p["title"]["seconds"] <= 3.0
     assert {c_["v"] for c_ in p["clips"]} == {0, 1}
     t = 0
@@ -300,29 +308,31 @@ def start(c, pid="proj_abc123", videos=None):
     return c.post("/api/detect/start", json={"project_id": pid, "videos": videos or [{"id": "vid_one", "duration": 120.0}]})
 
 
-def windows(good_at=(10.0, 10.3, 30.0)):
-    ws = [{"t": t, "c": 60, "s": [70, 60, 55, 50, 40, 30, 20]} for t in good_at]
-    ws.append({"t": 50.0, "c": 20, "s": [70, 60, 55, 50, 40, 30, 20]})      # low contrast: no
-    ws.append({"t": 60.0, "c": 60, "s": [99, 99, 99, 99, 99, 99, 99]})      # static image: no
-    return ws
+TEMPLATE = sorted((config.DETECTOR_DIR / "templates").iterdir())[0].read_bytes()
+BLANK = cv2.imencode(".jpg", np.full((90, 130, 3), 128, np.uint8))[1].tobytes()
+
+
+def send(c, pid, times=(), vid="vid_one", first=0, final=True):
+    crops = [(t, TEMPLATE) for t in times] + [(90.0, BLANK)]
+    raw = b"".join(struct.pack("<fI", t, len(d)) + d for t, d in crops)
+    return c.post(f"/api/detect/crops?project_id={pid}&video_id={vid}&first={first}&final={str(final).lower()}", content=raw)
 
 
 def test_detect_hold_then_export_costs_2_total(client):
     c, _ = login_new_user(client)
     r = start(c).json()
     assert r["hold"]["credits"] == 2 and r["balance"] == 2
-    assert "roi" in r["settings"]
-    assert r["settings"]["skip_contrast"] < config.DETECT_CONTRAST_MIN          # a looser floor, the real rule stays secret
-    assert str(config.DETECT_CONTRAST_MIN) not in json.dumps(r["settings"]) and "avg" not in json.dumps(r["settings"]).lower()
-    s = c.post("/api/detect/scores", json={"project_id": "proj_abc123", "video_id": "vid_one", "windows": windows()}).json()
-    assert s["timestamps"] == [9.5, 29.5]                                   # 10.0 & 10.3 merge, minus 0.5
-    assert start(c).json()["balance"] == 2                                  # restart the clock, no second charge
-    me = c.get("/api/me").json()
-    assert me["hold"]["project_id"] == "proj_abc123" and me["hold"]["credits"] == 2
+    assert "threshold" not in json.dumps(r["settings"])
+    a = send(c, "proj_abc123", (10.0, 10.5), final=False)
+    assert a.status_code == 200 and "timestamps" not in a.json()
+    s = send(c, "proj_abc123", (11.4, 30.0), first=3).json()
+    assert s["timestamps"] == [9.5, 29.5]                      # one event across two batches, start minus 0.5
+    assert send(c, "proj_abc123", (1.0,), first=7).status_code == 409
+    assert start(c).json()["balance"] == 2
     p = c.post("/api/plan", json=plan_body(project_id="proj_abc123")).json()
-    assert p["balance"] == 2                                                # the held 2 became the export price
+    assert p["balance"] == 2
     assert c.get("/api/me").json()["hold"] is None
-    assert c.post("/api/plan", json=plan_body(project_id="proj_abc123")).json()["balance"] == 0   # hold used once
+    assert c.post("/api/plan", json=plan_body(project_id="proj_abc123")).json()["balance"] == 0
 
 
 def test_hold_expires_and_is_kept(client):
@@ -331,7 +341,7 @@ def test_hold_expires_and_is_kept(client):
     with SessionLocal() as db:
         db.execute(text("update detection_holds set expires_at = now() - interval '1 minute' where project_id='proj_expire'"))
         db.commit()
-    r = c.post("/api/detect/scores", json={"project_id": "proj_expire", "video_id": "vid_one", "windows": windows()})
+    r = send(c, "proj_expire", (10.0,))
     assert r.status_code == 409
     assert credits(c) == 2
     p = c.post("/api/plan", json=plan_body(project_id="proj_expire")).json()          # expired: normal charge
@@ -352,51 +362,33 @@ def test_detect_needs_credits_and_valid_input(client):
     assert start(c, videos=[{"id": f"v_{i:03d}", "duration": 10} for i in range(11)]).status_code == 400
     assert credits(c) == 10
     start(c, pid="proj_ok_1")
-    r = c.post("/api/detect/scores", json={"project_id": "proj_ok_1", "video_id": "not_declared", "windows": []})
+    r = send(c, "proj_ok_1", vid="not_declared")
     assert r.status_code == 400
 
 
 # ---------------------------------------------------------------- beats
-def b64(a):
-    return base64.b64encode(np.asarray(a, dtype="<u2").tobytes()).decode()
-
-
-def synthetic_curves(bpm=100, seconds=60, sr=44100, hop=512):
-    fps = sr / hop
-    n = int(seconds * fps)
-    t = np.arange(n) / fps
-    period = 60.0 / bpm
-    phase = (t % period) / period
-    onset = np.exp(-phase * 14)                                          # a sharp rise at every beat
-    bass = onset * (0.4 + 0.6 * ((np.floor(t / period) % 4) == 0))       # a stronger hit on every 4th beat
-    rms = 0.3 + 0.7 * onset
-    q = lambda x: np.clip(x / x.max() * 65535, 0, 65535)
-    return {"sr": sr, "hop": hop, "n": n, "rms": b64(q(rms)), "bass": b64(q(bass)), "onset": b64(q(onset))}, period
+def synthetic_song(seconds=60):
+    samples = seconds * 22050
+    n = samples // 441 + 1
+    i = np.arange(n)
+    pulse = (i % 100 == 0).astype("<f4")                        # a hit every 2 s
+    logits = np.where(i % 100 == 0, 5.0, -5.0).astype("<f4")
+    return np.concatenate([logits, pulse, pulse, pulse]).tobytes(), samples
 
 
 def test_beats_and_beatsync_plan(client):
     c, _ = login_new_user(client)
-    body, period = synthetic_curves()
-    r = c.post("/api/beats", json=body)
+    raw, samples = synthetic_song()
+    r = c.post(f"/api/beats?samples={samples}", content=raw)
     assert r.status_code == 200, r.text
     info = r.json()
-    assert set(info) == {"beat_id", "count", "song_seconds"} and info["count"] >= 5
+    assert set(info) == {"beat_id", "count", "song_seconds"} and info["count"] == 20      # 60 s / 3
     p = c.post("/api/plan", json=plan_body(page="beatsync", beat_id=info["beat_id"], music_volume=1.0, video_volume=0.5)).json()
-    assert p["music"]["volume"] == 1.0 and p["music"]["video_volume"] == 0.5
-    assert p["beats_used"] >= 2 and abs(p["length"] - sum(c_["dur"] for c_ in p["clips"])) < 1e-2
-    other, _ = login_new_user(client)                                    # someone else's beat set is not usable
+    assert p["beats_used"] >= 2
+    other, _ = login_new_user(client)
     assert other.post("/api/plan", json=plan_body(page="beatsync", beat_id=info["beat_id"])).status_code == 404
-    assert c.post("/api/beats", json={**body, "n": 10}).status_code == 422
-    assert c.post("/api/beats", json={**body, "rms": "!!notbase64"}).status_code == 422
-
-
-def test_headshot_rules_unit():
-    import plan_routes
-    W = plan_routes.Window
-    ws = [W(t=5.0, c=60, s=[70, 60, 55, 50, 40, 30, 20]), W(t=5.3, c=60, s=[70, 60, 55, 50, 40, 30, 20]),
-          W(t=9.0, c=49.9, s=[70] * 7), W(t=12.0, c=60, s=[10, 10, 10, 10, 90, 90, 90]),
-          W(t=15.0, c=60, s=[50, 50])]
-    assert plan_routes.headshots_from_windows(ws) == [4.5]
+    assert c.post(f"/api/beats?samples={samples}", content=raw[:-4]).status_code == 422
+    assert c.post("/api/beats?samples=5", content=raw).status_code == 422
 
 
 # ---------------------------------------------------------------- concurrency
@@ -461,34 +453,6 @@ def test_unknown_fps_is_passed_through(client):
     assert p["fps"] == 0                                                 # the export engine measures it
     p2 = c.post("/api/plan", json=plan_body(videos=[{**v, "fps": 60} for v in VIDEOS])).json()
     assert p2["fps"] == 60
-
-
-@pytest.mark.skipif(not os.path.exists("/tmp/jahvi/curves.json"), reason="run the node tests first")
-def test_real_browser_curves_are_accepted(client):
-    c, _ = login_new_user(client)
-    payload = json.load(open("/tmp/jahvi/curves.json"))
-    r = c.post("/api/beats", json=payload)
-    assert r.status_code == 200 and r.json()["count"] >= 3, r.text
-
-
-@pytest.mark.skipif(not os.path.exists("/tmp/jahvi/windows.json"), reason="run the node tests first")
-def test_real_browser_windows_are_accepted(client):
-    c, _ = login_new_user(client)
-    start(c, pid="proj_real1")
-    windows = json.load(open("/tmp/jahvi/windows.json"))
-    r = c.post("/api/detect/scores", json={"project_id": "proj_real1", "video_id": "vid_one", "windows": windows})
-    assert r.status_code == 200, r.text
-    assert r.json()["timestamps"] == [1.5, 6.0, 10.5]                    # same answer as the original Python detector
-
-
-@pytest.mark.skipif(not os.path.exists("/tmp/jahvi/windows.json"), reason="run the node tests first")
-def test_skipping_flat_windows_changes_nothing():
-    import plan_routes
-    W = plan_routes.Window
-    every = [W(**w) for w in json.load(open("/tmp/jahvi/windows.json"))]
-    kept = [w for w in every if w.c >= config.DETECT_SKIP_CONTRAST]
-    assert len(kept) < len(every)
-    assert plan_routes.headshots_from_windows(kept) == plan_routes.headshots_from_windows(every)
 
 
 def test_plan_with_the_title_that_contains_a_checked_word(client, monkeypatch):

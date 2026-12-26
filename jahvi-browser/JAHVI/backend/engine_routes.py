@@ -11,6 +11,25 @@ from me import get_current_user
 
 router = APIRouter(prefix="/api/engine", tags=["engine"])
 MODULES = ("analyze", "detect", "export")
+BINARIES = {"beat-model": config.MODEL_DIR / "beat.onnx", "ort-wasm": config.ENGINE_DIR / "ort.wasm", "ort-glue": config.ENGINE_DIR / "ort.mjs"}
+
+
+def _version(path):
+    return f"{path.stat().st_size}-{int(path.stat().st_mtime)}"
+
+
+@router.get("/versions")
+def versions(user: User = Depends(get_current_user)):
+    return {name: _version(p) for name, p in BINARIES.items() if p.is_file()}
+
+
+@router.get("/binary/{name}")
+def get_binary(name: str, user: User = Depends(get_current_user)):
+    path = BINARIES.get(name)
+    if path is None or not path.is_file():
+        raise HTTPException(404, "Not found.")
+    return Response(content=path.read_bytes(), media_type="application/octet-stream",
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{name}")

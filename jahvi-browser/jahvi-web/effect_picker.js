@@ -1,160 +1,80 @@
 /*
- * effect_picker.js
- * Shared across Dashboard and Beat Sync Lab — per the project's own rule
- * that any function used on multiple pages lives in its own file, not
- * duplicated per page.
- *
- * Provides:
- *   - fuzzy subsequence search (command-palette style: query letters must
- *     appear in order in the effect name, not necessarily contiguous)
- *   - five random effects by default, with full-list search
- *   - a standalone favorites section (localStorage only, global across pages)
- *
- * Usage: window.JahviEffectPicker.render(rowEl, favoritesRowEl, searchInputEl, refreshBtnEl, effects, selectedIds, onToggle)
+ * effect_picker.js - shared by Dashboard and Beat Sync Lab.
+ * One swipeable row of preview cards, category tabs, search, favorites (this device) and Hot labels.
+ * Exactly one effect can be selected.
+ *   window.JahviEffectPicker.render(rowEl, searchInputEl, effects, manifest, selectedId, onPick)
  */
 (() => {
-  const FAVORITES_KEY = 'jahvi_favorite_effects';
+  const KEY = 'jahvi_favorite_effects';
+  const favorites = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+  const toggleFavorite = (slug) => {
+    const f = favorites(), i = f.indexOf(slug);
+    if (i >= 0) f.splice(i, 1); else f.push(slug);
+    try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* private mode */ }
+  };
+  const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text) n.textContent = text; return n; };
+  let views = new WeakMap();
 
-  function getFavorites() {
-    try {
-      return JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]');
-    } catch {
-      return [];
-    }
-  }
+  function render(row, search, effects, manifest, selectedId, onPick) {
+    views.get(row)?.();
+    let tab = 'All';
+    const tabs = el('div', 'effect-tabs');
+    row.before(tabs);
 
-  function isFavorite(classId) {
-    return getFavorites().includes(String(classId));
-  }
-
-  function toggleFavorite(classId) {
-    const favs = getFavorites();
-    const idStr = String(classId);
-    const index = favs.indexOf(idStr);
-    if (index >= 0) favs.splice(index, 1); else favs.push(idStr);
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(favs));
-    return favs;
-  }
-
-  function effectId(effect) {
-    return String(effect.id ?? effect.class_id ?? '');
-  }
-
-  // Fuzzy subsequence match: every character in `query` (in order) must
-  // appear somewhere in `text`, not necessarily contiguous.
-  function fuzzyMatch(query, text) {
-    if (!query) return true;
-    const q = query.toLowerCase();
-    const t = text.toLowerCase();
-    let qi = 0;
-    for (let ti = 0; ti < t.length && qi < q.length; ti++) {
-      if (t[ti] === q[qi]) qi++;
-    }
-    return qi === q.length;
-  }
-
-  function pickRandom(arr, count) {
-    const copy = [...arr];
-    for (let index = copy.length - 1; index > 0; index -= 1) {
-      const randomIndex = Math.floor(Math.random() * (index + 1));
-      [copy[index], copy[randomIndex]] = [copy[randomIndex], copy[index]];
-    }
-    return copy.slice(0, count);
-  }
-
-  function makeEffectBox(effect, isSelected, onToggle, onFavoriteToggle) {
-    const classId = effectId(effect);
-    const box = document.createElement('div');
-    box.className = 'effect-class';
-    box.dataset.classId = classId;
-    box.classList.toggle('selected', isSelected);
-    box.setAttribute('role', 'button');
-    box.setAttribute('tabindex', '0');
-    const statesHtml = (effect.states || [])
-      .map(state => `<span class="effect-state">${state === 'per_beat' ? 'Per Beat' : 'Global'}</span>`)
-      .join('');
-    box.innerHTML = `
-      <button type="button" class="effect-favorite-star" aria-label="Toggle favorite">${isFavorite(classId) ? '★' : '☆'}</button>
-      <span class="effect-class-name"></span>
-      <span class="effect-states">${statesHtml}</span>
-    `;
-    box.querySelector('.effect-class-name').textContent = effect.name;
-    box.querySelector('.effect-favorite-star').addEventListener('click', (event) => {
-      event.stopPropagation();
-      toggleFavorite(classId);
-      onFavoriteToggle();
-    });
-    box.addEventListener('click', () => onToggle(classId, box));
-    box.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        onToggle(classId, box);
+    function card(e) {
+      const box = el('div', 'effect-class');
+      box.tabIndex = 0;
+      box.setAttribute('role', 'button');
+      box.dataset.id = e.id;
+      box.setAttribute('aria-pressed', String(selectedId() === e.id));
+      box.classList.toggle('selected', selectedId() === e.id);
+      const shot = el('div', 'effect-shot');
+      const info = manifest[e.slug];
+      if (info) {
+        const img = el('img', '');
+        img.loading = 'lazy'; img.alt = `${e.name} preview`; img.src = `effect-previews/${e.slug}.jpg?v=${info.v}`;
+        img.onerror = () => img.remove();
+        shot.appendChild(img);
       }
-    });
-    return box;
+      if (e.hot) shot.appendChild(el('span', 'effect-hot', '🔥 Hot'));
+      const star = el('button', 'effect-favorite-star', favorites().includes(e.slug) ? '★' : '☆');
+      star.type = 'button';
+      star.setAttribute('aria-label', 'Toggle favorite');
+      star.addEventListener('click', (ev) => { ev.stopPropagation(); toggleFavorite(e.slug); draw(); });
+      box.append(shot, star, el('span', 'effect-class-name', e.name), el('span', 'effect-category', e.category));
+      const pick = () => {
+        onPick(e.id);
+        row.querySelectorAll('.effect-class').forEach((b) => {
+          const on = Number(b.dataset.id) === e.id;
+          b.classList.toggle('selected', on); b.setAttribute('aria-pressed', String(on));
+        });
+      };
+      box.addEventListener('click', pick);
+      box.addEventListener('keydown', (ev) => { if (ev.target === box && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); pick(); } });
+      return box;
+    }
+
+    function draw() {
+      const names = ['All', ...(favorites().length ? ['★ Saved'] : []), ...new Set(effects.map((e) => e.category))];
+      if (!names.includes(tab)) tab = 'All';
+      tabs.replaceChildren(...names.map((n) => {
+        const b = el('button', n === tab ? 'effect-tab active' : 'effect-tab', n);
+        b.type = 'button';
+        b.addEventListener('click', () => { tab = n; draw(); row.scrollLeft = 0; });
+        return b;
+      }));
+      const q = (search?.value || '').trim().toLowerCase();
+      const list = effects.filter((e) => (q ? e.name.toLowerCase().includes(q)
+        : tab === 'All' || (tab === '★ Saved' ? favorites().includes(e.slug) : e.category === tab)));
+      const left = row.scrollLeft;
+      row.replaceChildren(...list.map(card));
+      row.scrollLeft = left;
+    }
+
+    search?.addEventListener('input', draw);
+    views.set(row, () => { tabs.remove(); search?.removeEventListener('input', draw); });
+    draw();
   }
 
-  function render(rowEl, favoritesRowEl, searchInputEl, refreshBtnEl, allEffects, selectedIds, onToggle) {
-    let currentRandomFive = pickRandom(allEffects, Math.min(5, allEffects.length));
-
-    function renderFavorites() {
-      if (!favoritesRowEl) return;
-      const favIds = getFavorites();
-      const favEffects = allEffects.filter(effect => favIds.includes(effectId(effect)));
-      favoritesRowEl.replaceChildren();
-      if (favEffects.length === 0) {
-        favoritesRowEl.classList.add('empty');
-        return;
-      }
-      favoritesRowEl.classList.remove('empty');
-      favEffects.forEach(effect => {
-        favoritesRowEl.appendChild(
-          makeEffectBox(effect, selectedIds().includes(effectId(effect)), handleToggle, renderAll)
-        );
-      });
-    }
-
-    function renderMainRow() {
-      const query = searchInputEl ? searchInputEl.value.trim() : '';
-      const list = query
-        ? allEffects.filter(effect => fuzzyMatch(query, effect.name))
-        : currentRandomFive;
-      rowEl.replaceChildren();
-      list.forEach(effect => {
-        rowEl.appendChild(
-          makeEffectBox(effect, selectedIds().includes(effectId(effect)), handleToggle, renderAll)
-        );
-      });
-    }
-
-    // Same effect can appear in both the favorites row and the main row
-    // at once — re-rendering both from selectedIds() on every click (
-    // instead of only toggling the one DOM node that was clicked) keeps
-    // both copies' highlight state in sync, since they're both derived
-    // fresh from the same source of truth every time.
-    function handleToggle(classId, box) {
-      onToggle(classId, box);
-      renderAll();
-    }
-
-    function renderAll() {
-      renderFavorites();
-      renderMainRow();
-    }
-
-    if (searchInputEl) {
-      searchInputEl.addEventListener('input', renderMainRow);
-    }
-    if (refreshBtnEl) {
-      refreshBtnEl.addEventListener('click', () => {
-        currentRandomFive = pickRandom(allEffects, Math.min(5, allEffects.length));
-        if (searchInputEl) searchInputEl.value = '';
-        renderMainRow();
-      });
-    }
-    renderAll();
-    return { refresh: renderAll };
-  }
-
-  window.JahviEffectPicker = { render, fuzzyMatch };
+  window.JahviEffectPicker = { render };
 })();

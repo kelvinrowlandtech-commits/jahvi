@@ -6,14 +6,12 @@ The one Jahvi server. It does NOT render, store or receive videos. It handles:
 Run:  uvicorn main:app --port 8001
 """
 import logging
-import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-import beat_features
 import config
 from credit_packs import packs_router
 from database import init_db
@@ -31,7 +29,6 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()                                                    # creates tables, adds any new columns
-    threading.Thread(target=beat_features.warm_up, daemon=True).start()   # so the first beat request is fast
     yield
 
 

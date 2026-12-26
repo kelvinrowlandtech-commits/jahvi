@@ -22,7 +22,7 @@ pickMode('normal');
 $('autoTitleCheckbox')?.addEventListener('change', (e) => { const row = $('titleSecondsRow'); if (row) row.style.display = e.target.checked ? 'flex' : 'none'; });
 
 initStudio({
-  page: 'dashboard', effects: 'multi', msgNoVideo: 'Add your videos', msgReady: 'Ready to generate',
+  page: 'dashboard', effects: 'single', msgNoVideo: 'Add your videos', msgReady: 'Ready to generate',
   collect: () => ({
     gap_mode: gap.mode, gap_value: gap.value,
     autotitle: $('autoTitleCheckbox')?.checked === true,

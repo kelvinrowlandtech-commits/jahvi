@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function initStudio(cfg) {
-  const state = { effectIds: [], ratio: '9:16', busy: false, holdClock: null };
+  const state = { effectId: null, ratio: '9:16', busy: false, holdClock: null };
   const generateButtons = [$('generateBtn'), $('generateBtnDesktop')].filter(Boolean);
   const statusLabels = [$('ctaStatus'), $('ctaStatusDesktop')].filter(Boolean);
   const say = (msg) => statusLabels.forEach((l) => { l.textContent = msg; });
@@ -65,20 +65,13 @@ export function initStudio(cfg) {
     const setStatus = (m, err = false) => { if (status) { status.textContent = m; status.classList.toggle('error', err); } };
     setStatus('Loading effects…');
     try {
-      const { classes } = await api('/api/effects');
-      window.JahviEffectPicker.render(rowEl, $('effectFavoritesRow'), $('effectSearchInput'), $('effectRefreshBtn'), classes,
-        () => state.effectIds,
-        (classId, box) => {
-          if (cfg.effects === 'single') {
-            state.effectIds = [classId];
-            document.querySelectorAll('.effect-class').forEach((b) => b.classList.toggle('selected', b.dataset.classId === String(classId)));
-          } else {
-            const i = state.effectIds.indexOf(classId);
-            if (i >= 0) state.effectIds.splice(i, 1); else state.effectIds.push(classId);
-            if (box) box.classList.toggle('selected', i < 0);
-          }
-          refreshButtons();
-        });
+      const [{ effects }, manifest] = await Promise.all([
+        api('/api/effects'),
+        fetch('effect-previews/manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      ]);
+      window.JahviEffectPicker.render(rowEl, $('effectSearchInput'), effects, manifest,
+        () => state.effectId,
+        (id) => { state.effectId = id; refreshButtons(); });
       setStatus('Effects loaded.');
     } catch (err) { setStatus(err.message || 'Could not load effects.', true); }
   }
@@ -95,7 +88,7 @@ export function initStudio(cfg) {
     if (!check.ok) return check.problems[0];
     if (!project.hasVideos()) return cfg.msgNoVideo || 'Add your videos';
     if (!project.hasStamps()) return 'Add at least one timeline bar';
-    if (cfg.effects !== 'none' && !state.effectIds.length) return 'Choose an effect';
+    if (cfg.effects !== 'none' && !state.effectId) return 'Choose an effect';
     return (cfg.extraReason && cfg.extraReason()) || '';
   }
   function refreshButtons() {
@@ -171,7 +164,7 @@ export function initStudio(cfg) {
       const plan = await makePlan({
         page: cfg.page, project_id: project.projectId, ratio: state.ratio,
         videos: videos.map((v) => ({ id: v.id, duration: v.duration, fps: 0, stamps: v.stamps })),
-        effect_class_ids: cfg.effects === 'none' ? [] : state.effectIds,
+        effect_id: cfg.effects === 'none' ? null : state.effectId,
         beat_id: beatId, ...(cfg.collect ? cfg.collect() : {}),
       });
       refreshAccount();
