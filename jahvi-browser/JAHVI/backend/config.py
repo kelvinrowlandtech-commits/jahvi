@@ -10,7 +10,7 @@ from pathlib import Path
 FRONTEND_URL = "http://localhost:5000"
 EXTRA_FRONTEND_ORIGINS = [
     "http://127.0.0.1:5000",
-    "https://clipforge-ff.netlify.app",
+    "https://jahvi-edit.netlify.app",
 ]
 CODESPACE_NAME = ""  # put your Codespace name here if you run in GitHub Codespaces
 CODESPACE_FRONTEND_ORIGIN = (

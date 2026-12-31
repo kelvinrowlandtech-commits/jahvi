@@ -135,14 +135,16 @@ export function measure(y) {
 }
 
 // beat model in chunks of 1500 frames, the last one padded with zeros (as beat.py does)
+const CHUNK = 1000;
 export async function runModel(ort, session, { L, mel }, onProgress) {
   const out = new Float32Array(L);
-  for (let s = 0; s < L; s += 1500) {
-    const chunk = new Float32Array(1500 * MELS);
-    chunk.set(mel.subarray(s * MELS, Math.min(L, s + 1500) * MELS));
-    const res = await session.run({ mel: new ort.Tensor('float32', chunk, [1, 1500, MELS]) });
-    out.set(res.beat_logits.data.subarray(0, Math.min(1500, L - s)), s);
-    if (onProgress) onProgress(Math.min(1, (s + 1500) / L));
+  for (let s = 0; s < L; s += CHUNK) {
+    const chunk = new Float32Array(CHUNK * MELS);
+    chunk.set(mel.subarray(s * MELS, Math.min(L, s + CHUNK) * MELS));
+    const res = await session.run({ mel: new ort.Tensor('float32', chunk, [1, CHUNK, MELS]) });
+    out.set(res.beat_logits.data.subarray(0, Math.min(CHUNK, L - s)), s);
+    if (onProgress) onProgress(Math.min(1, (s + CHUNK) / L));
   }
   return out;
 }
+  
