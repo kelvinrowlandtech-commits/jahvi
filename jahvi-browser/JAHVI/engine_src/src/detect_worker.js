@@ -1,11 +1,13 @@
 // detect_worker.js - runs in a Web Worker. Cuts the small top-centre box out of sampled frames and hands the
-// pictures over in small batches. Recognising them happens on the server.
-import { ALL_FORMATS, BlobSource, CanvasSink, Input } from 'mediabunny';
+// pictures over in small batches. Recognising them happens on the server. The next batch is prepared while the last
+// one is still being uploaded and checked, with only one upload in flight (the server needs them in order).
+import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from 'mediabunny';
 
 let resume = null;
 
 // one batch: repeated [float32 seconds][uint32 length][image bytes]
-async function send(items, first, final) {
+// Returns a promise that resolves when the server has answered.
+async function send(items, first, final, onAnswer) {
   const parts = [];
   for (const { t, blob } of items) {
     const head = new DataView(new ArrayBuffer(8));
@@ -13,9 +15,9 @@ async function send(items, first, final) {
     parts.push(head.buffer, blob);
   }
   const buffer = await new Blob(parts).arrayBuffer();
-  const answered = new Promise((resolve) => { resume = resolve; });
+  const answered = new Promise((resolve) => { resume = resolve; }).then(() => onAnswer(items.length));
   self.postMessage({ type: 'batch', first, final, buffer }, [buffer]);
-  await answered;                       // decoding waits for the upload, so crops never pile up in memory
+  return { answered };                    // wrapped, so awaiting send() does not wait for the server
 }
 
 self.onmessage = async (event) => {
@@ -41,23 +43,51 @@ self.onmessage = async (event) => {
     const times = [];
     for (let f = 0; f < Math.floor(duration * fps); f += step) times.push(f / fps);
 
-    const box = new OffscreenCanvas(x2 - x1, y2 - y1), ctx = box.getContext('2d');
-    const sink = new CanvasSink(track, { poolSize: 2 });
-    let items = [], first = 0, index = 0, skipped = 0;
-    for await (const wrapped of sink.canvasesAtTimestamps(times)) {
+    const width = x2 - x1, height = y2 - y1;
+    const box = new OffscreenCanvas(width, height), ctx = box.getContext('2d');
+    const sink = new VideoSampleSink(track);
+
+    // half of the percentage is preparing pictures, half is the server checking them
+    let prepared = 0, checked = 0;
+    const report = () => self.postMessage({ type: 'progress', progress: 0.99 * (prepared + checked) / (2 * times.length) });
+    const onAnswer = (count) => { checked += count; report(); };
+
+    // milliseconds on this phone: reading video, making pictures, standing still until the server answered
+    const timing = { decode: 0, jpeg: 0, wait: 0 };
+    const waitFor = async (upload) => {
+      const from = performance.now();
+      if (upload) await upload.answered;  // never more than one batch waiting, so pictures don't pile up in memory
+      timing.wait += performance.now() - from;
+    };
+
+    let items = [], first = 0, index = 0, skipped = 0, upload = null;
+    let mark = performance.now();
+    for await (const sample of sink.samplesAtTimestamps(times)) {
       const t = times[index++];
-      if (!wrapped) { skipped += 1; continue; }
-      ctx.drawImage(wrapped.canvas, x1, y1, x2 - x1, y2 - y1, 0, 0, x2 - x1, y2 - y1);
-      items.push({ t, blob: await box.convertToBlob({ type: 'image/jpeg', quality: settings.quality }) });
-      if (items.length === settings.batch) {
-        await send(items, first, false);
-        first += items.length; items = [];
-        self.postMessage({ type: 'progress', progress: Math.min(0.99, index / times.length) });
+      prepared = index;
+      timing.decode += performance.now() - mark;
+      if (sample) {
+        const from = performance.now();
+        sample.draw(ctx, x1, y1, width, height, 0, 0, width, height);   // only the box, not the whole frame
+        sample.close();
+        items.push({ t, blob: await box.convertToBlob({ type: 'image/jpeg', quality: settings.quality }) });
+        timing.jpeg += performance.now() - from;
+      } else {
+        skipped += 1;
       }
+      if (items.length === settings.batch) {
+        await waitFor(upload);
+        upload = await send(items, first, false, onAnswer);
+        first += items.length; items = [];
+      }
+      if (index % 5 === 0) report();
+      mark = performance.now();
     }
     if (skipped > times.length * 0.05) throw new Error('Some of that video could not be read.');
-    await send(items, first, true);
-    self.postMessage({ type: 'result' });
+    await waitFor(upload);
+    upload = await send(items, first, true, onAnswer);
+    await waitFor(upload);
+    self.postMessage({ type: 'result', timing });
   } catch (err) {
     self.postMessage({ type: 'error', message: (err && err.message) || 'Detection failed.' });
   }

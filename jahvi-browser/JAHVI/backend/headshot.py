@@ -32,6 +32,11 @@ def _embed(sess, img):
     return v / np.linalg.norm(v)
 
 
+def warm_up():
+    """Load the model and templates at server start, so the first user does not wait for it."""
+    _load()
+
+
 def hit_times(crops):
     """crops = [(seconds, image bytes)] -> the seconds whose crop matches a template."""
     hits = []

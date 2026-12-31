@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 import config
+import headshot
 from credit_packs import packs_router
 from database import init_db
 from devices import router as device_router
@@ -29,6 +30,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()                                                    # creates tables, adds any new columns
+    headshot.warm_up()
     yield
 
 

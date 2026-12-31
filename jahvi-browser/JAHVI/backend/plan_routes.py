@@ -15,6 +15,7 @@ import logging
 import math
 import re
 import struct
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -178,10 +179,14 @@ def _detect_batch(user_id, project_id, video_id, first, final, raw):
         crops = _read_crops(raw)
         if first + len(crops) > seconds * config.HEAD_FPS * 1.6 + 30:
             raise ValueError("more frames than the video has")
+        started = time.perf_counter()
         state[1] += headshot.hit_times(crops)
+        ai_ms = (time.perf_counter() - started) * 1000
     except (ValueError, struct.error):
         raise HTTPException(400, "Those video frames could not be read.")
     state[0] += len(crops)
+    log.info("Headshot batch | video %s | frames %d to %d | AI checking took %.2f s",
+             video_id, first + 1, state[0], ai_ms / 1000)
     out = {"expires_at": expires.isoformat(), "server_now": now.isoformat()}
     if final:
         found = headshot.stamps(_progress.pop(key)[1])
@@ -199,8 +204,38 @@ async def detect_crops(request: Request, project_id: str, video_id: str, first: 
     raw = await request.body()
     if len(raw) > 6_000_000:
         raise HTTPException(413, "That upload is too large.")
+    started = time.perf_counter()
     async with _slots:
-        return await run_in_threadpool(_detect_batch, user_id, project_id, video_id, first, final, raw)
+        out = await run_in_threadpool(_detect_batch, user_id, project_id, video_id, first, final, raw)
+    out["server_ms"] = (time.perf_counter() - started) * 1000
+    return out
+
+
+class DetectTiming(BaseModel):
+    video_id: str
+    total_ms: float
+    decode_ms: float
+    jpeg_ms: float
+    wait_ms: float
+    upload_ms: float
+    server_ms: float
+
+
+@router.post("/api/detect/timing")
+def detect_timing(t: DetectTiming, user: User = Depends(get_current_user)):
+    """The phone reports where the time of one detection went, so it shows in this terminal."""
+    _check_id(t.video_id, "video")
+    log.info("Headshot timing for video %s\n"
+             "    Whole detection:                      %.2f s\n"
+             "    Phone, reading the video:             %.2f s\n"
+             "    Phone, cropping and making JPEGs:     %.2f s\n"
+             "    Phone, idle waiting for the server:   %.2f s\n"
+             "    Upload and network (all batches):     %.2f s\n"
+             "    Server, queue and checking:           %.2f s\n"
+             "    (the phone works while uploads run, so these lines add up to more than the whole)",
+             t.video_id, t.total_ms / 1000, t.decode_ms / 1000, t.jpeg_ms / 1000, t.wait_ms / 1000,
+             max(0.0, t.upload_ms - t.server_ms) / 1000, t.server_ms / 1000)
+    return {"ok": True}
 
 
 # ============================================================ beats

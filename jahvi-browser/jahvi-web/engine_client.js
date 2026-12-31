@@ -113,13 +113,22 @@ export async function startDetection(projectId, videos) {
 }
 
 export async function detectVideo(projectId, video, settings, onProgress) {
-  let last = null;
-  await runWorker('detect', { file: video.file, settings }, onProgress, {
+  let last = null, uploadMs = 0, serverMs = 0;
+  const started = performance.now();
+  const { timing } = await runWorker('detect', { file: video.file, settings }, onProgress, {
     onBatch: async (m) => {
       const q = new URLSearchParams({ project_id: projectId, video_id: video.id, first: m.first, final: m.final });
+      const from = performance.now();
       last = await api(`/api/detect/crops?${q}`, { method: 'POST', raw: m.buffer });
+      uploadMs += performance.now() - from;
+      serverMs += last.server_ms;
     },
   });
+  // only for the backend terminal; detection never fails because of it
+  api('/api/detect/timing', { method: 'POST', body: {
+    video_id: video.id, total_ms: performance.now() - started, decode_ms: timing.decode, jpeg_ms: timing.jpeg,
+    wait_ms: timing.wait, upload_ms: uploadMs, server_ms: serverMs,
+  } }).catch(() => {});
   return last;
 }
 
