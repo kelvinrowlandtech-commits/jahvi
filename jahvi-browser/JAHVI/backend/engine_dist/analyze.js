@@ -21261,14 +21261,16 @@ function measure(_0x211bb4) {
   }
   return { "L": _0x4f8296, "mel": _0x348135, "rms": _0x3360ec, "bass": _0x57fdb9, "onset": _0x51d12b };
 }
+
+const CHUNK = 1000;
 async function runModel(_0x32c3cb, _0x530ef6, { L: _0x20e60a, mel: _0xdf50ae }, _0xbebb3b) {
   const _0x3283db = _0x4067ba, _0x4907ba = new Float32Array(_0x20e60a);
-  for (let _0x761f7c = 0; _0x761f7c < _0x20e60a; _0x761f7c += 1500) {
-    const _0x3f53ca = new Float32Array(1500 * MELS);
-    _0x3f53ca[_0x3283db(284)](_0xdf50ae[_0x3283db(285)](_0x761f7c * MELS, Math["min"](_0x20e60a, _0x761f7c + 1500) * MELS));
-    const _0x1f4048 = await _0x530ef6[_0x3283db(268)]({ "mel": new _0x32c3cb["Tensor"](_0x3283db(295), _0x3f53ca, [1, 1500, MELS]) });
-    _0x4907ba[_0x3283db(284)](_0x1f4048[_0x3283db(275)]["data"][_0x3283db(285)](0, Math[_0x3283db(298)](1500, _0x20e60a - _0x761f7c)), _0x761f7c);
-    if (_0xbebb3b) _0xbebb3b(Math["min"](1, (_0x761f7c + 1500) / _0x20e60a));
+  for (let _0x761f7c = 0; _0x761f7c < _0x20e60a; _0x761f7c += CHUNK) {
+    const _0x3f53ca = new Float32Array(CHUNK * MELS);
+    _0x3f53ca[_0x3283db(284)](_0xdf50ae[_0x3283db(285)](_0x761f7c * MELS, Math["min"](_0x20e60a, _0x761f7c + CHUNK) * MELS));
+    const _0x1f4048 = await _0x530ef6[_0x3283db(268)]({ "mel": new _0x32c3cb["Tensor"](_0x3283db(295), _0x3f53ca, [1, CHUNK, MELS]) });
+    _0x4907ba[_0x3283db(284)](_0x1f4048[_0x3283db(275)]["data"][_0x3283db(285)](0, Math[_0x3283db(298)](CHUNK, _0x20e60a - _0x761f7c)), _0x761f7c);
+    if (_0xbebb3b) _0xbebb3b(Math["min"](1, (_0x761f7c + CHUNK) / _0x20e60a));
   }
   return _0x4907ba;
 }

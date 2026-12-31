@@ -134,8 +134,8 @@ export function measure(y) {
   return { L, mel, rms, bass, onset };
 }
 
-// beat model in chunks of 1500 frames, the last one padded with zeros (as beat.py does)
-const CHUNK = 500;
+// beat model in chunks of CHUNK frames, the last one padded with zeros (as beat.py does)
+const CHUNK = 1000;
 export async function runModel(ort, session, { L, mel }, onProgress) {
   const out = new Float32Array(L);
   for (let s = 0; s < L; s += CHUNK) {
