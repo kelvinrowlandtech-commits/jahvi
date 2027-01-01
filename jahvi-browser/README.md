@@ -14,10 +14,10 @@ jahvi-browser/
 ## How one export works
 1. **Pick videos** — one upload field, one swipeable card per video, each with its own timeline (up to 10).
 2. **Find headshots (optional)** — the browser measures small areas of sampled frames (OpenCV.js) and sends raw numbers;
-   the **server** applies the secret thresholds and returns timestamps. This holds 2 credits for 30 minutes.
-3. **Beat Sync** — the browser measures the song (Meyda: loudness, bass, onset) and sends three small curves
+   the **server** applies the secret thresholds and returns timestamps. This is free (you need a balance of 2 credits).
+3. **Beat Sync** — the browser measures the song (loudness, bass, onset) and sends three small curves
    (~100 KB); the **server** picks the beats. The beat times never go back to the browser.
-4. **Generate** — `POST /api/plan` charges 2 credits (or uses the held 2) and returns ONE plan for ONE montage:
+4. **Generate** — `POST /api/plan` charges 2 credits and returns ONE plan for ONE montage:
    clips from all videos in card order, effect code + numbers, title image, watermark (free users only).
 5. **The browser renders it** — Mediabunny decodes/crops, WebGL applies the effect/title/watermark, audio is mixed
    per clip, and the MP4 streams into a file on the device (OPFS, 8 MB chunks). Download or find it later in
@@ -54,7 +54,7 @@ Rebuild the engine only if you change `engine_src`: `cd JAHVI/engine_src && npm 
 | Packs: Starter ₦500 → 20 credits, Creator ₦1,500 → 80, Global shown **$5**, charged **₦7,400** → 300 | `seed_packs.py` (edit freely; stored in `credit_packs`) |
 | Everything is **charged in NGN**; USD is display only. Checkout sends only the pack id | `paystack_routes.py` |
 | Webhook: signature check + verify API + amount/currency check; credits added once (idempotent) | `paystack_routes.settle` |
-| Auto Detect **holds 2 credits for 30 min**; an export in that time uses them, otherwise they are kept | `plan_routes.py`, `detection_holds` |
+| Find headshots is **free** (needs a balance of 2); credits are taken only on export | `plan_routes.py`, `detection_holds` |
 | A failed export is **refunded once** (max 3 per day per account) | `/api/export/{token}/failed` |
 | Signup: up to **3 accounts per device**. A device = two random UUIDs (cookie + localStorage). **No IP, no fingerprinting** | `devices.py`, `signup.py` |
 | Patch footage **loops** until a gap is filled (different start each pass), borrows from other videos if one has no clean footage, **never freezes** | `planner.PatchPool` |

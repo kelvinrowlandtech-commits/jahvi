@@ -37,10 +37,10 @@ DEVICE_COOKIE = "jh_dev"
 DEVICE_COOKIE_DAYS = 400     # browsers cap cookie life at about 400 days
 REFUNDS_PER_DAY = 3          # reported failed exports refunded per account per 24h
 
-# --- Detection hold (Auto Detect) ------------------------------------------------------------
-DETECT_HOLD_MINUTES = 30     # the held credits wait this long for an export to be requested
+# --- Find headshots (free; you only pay when you export) ----------------------------------------
+DETECT_SESSION_MINUTES = 30  # an unused detection session closes after this long
 DETECT_MAX_VIDEOS = 10       # videos in one project
-DETECT_MAX_RUNS = 40         # detection submissions per hold
+DETECT_MAX_RUNS = 40         # detection submissions per session
 DETECT_MAX_BATCH = 60        # crops in one upload
 DETECT_MAX_SECONDS = 3 * 3600  # total seconds of footage in one project
 
@@ -52,7 +52,6 @@ BEAT_SET_HOURS = 24          # analysed songs are remembered this long
 
 # --- Headshot detection (the phone crops, the server recognises) ---------------------------------
 DETECTOR_DIR = BASE_DIR / "detectors"   # mnv3.onnx + templates/  (never served to the browser)
-MODEL_DIR = BASE_DIR / "models"         # beat.onnx  (sent to logged-in phones and cached there)
 HEAD_THRESHOLD = 0.75                   # from test.py
 HEAD_FPS = 5                           # checks per second, from test.py
 HEAD_MERGE_GAP = 1.0                    # from test.py

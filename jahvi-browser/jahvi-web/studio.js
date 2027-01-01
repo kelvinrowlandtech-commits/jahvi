@@ -6,10 +6,9 @@ import {
 } from './engine_client.js';
 
 const $ = (id) => document.getElementById(id);
-const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export function initStudio(cfg) {
-  const state = { effectId: null, ratio: '9:16', busy: false, holdClock: null };
+  const state = { effectId: null, ratio: '9:16', busy: false };
   const generateButtons = [$('generateBtn'), $('generateBtnDesktop')].filter(Boolean);
   const statusLabels = [$('ctaStatus'), $('ctaStatusDesktop')].filter(Boolean);
   const say = (msg) => statusLabels.forEach((l) => { l.textContent = msg; });
@@ -18,42 +17,8 @@ export function initStudio(cfg) {
 
   // ---------------------------------------------------------------- the cards
   const project = mountProject($('projectRoot'), { onFind: findHeadshots });
-  const note = document.createElement('p');
-  note.className = 'pj-note';
-  note.textContent = 'Find headshots holds 2 credits for 30 minutes. They are applied to your export, or kept if you don\'t export in time.';
-  $('projectRoot').after(note);
-
-  // ---------------------------------------------------------------- credits + the 30-minute hold chip
-  const chip = document.createElement('div');
-  chip.id = 'holdChip'; chip.className = 'hold-chip'; chip.hidden = true;
-  const anchor = document.querySelector('.top-row') || document.querySelector('.topbar');
-  if (anchor) anchor.after(chip);
-
-  function showHold(hold) {
-    clearInterval(state.holdClock);
-    if (!hold) { chip.hidden = true; return; }
-    const skew = Date.parse(hold.server_now) - Date.now();          // the server's clock decides the deadline
-    const deadline = Date.parse(hold.expires_at);
-    const tick = () => {
-      const left = deadline - (Date.now() + skew);
-      if (left <= 0) {
-        clearInterval(state.holdClock);
-        chip.className = 'hold-chip expired'; chip.hidden = false;
-        chip.textContent = 'Your held credits were used for detection. Your marks are still here, and exporting now costs 2 credits.';
-        setTimeout(() => { chip.hidden = true; }, 15000);
-        return;
-      }
-      chip.hidden = false;
-      chip.className = 'hold-chip' + (left <= 300000 ? ' urgent' : left <= 600000 ? ' warn' : '');
-      chip.textContent = `${hold.credits} credits held · export within ${fmtClock(left)}` + (left <= 600000 ? ' — export now to use them' : '');
-    };
-    tick();
-    state.holdClock = setInterval(tick, 1000);
-  }
   const refreshAccount = async () => {
-    const user = await window.JahviAuth.loadUserAndCredits().catch(() => null);
-    if (user) showHold(user.hold);
-    return user;
+    return window.JahviAuth.loadUserAndCredits().catch(() => null);
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAccount(); });
 
@@ -106,14 +71,11 @@ export function initStudio(cfg) {
     project.setStatus(video.id, 'Getting ready…');
     try {
       const start = await startDetection(project.projectId, [video]);
-      showHold(start.hold);
-      refreshAccount();
       project.setStatus(video.id, 'Loading the detection tool…');
       const result = await detectVideo(project.projectId, video, start.settings,
         (p) => project.setStatus(video.id, `Looking for headshots… ${Math.round(p * 100)}%`));
       project.setStamps(video.id, result.timestamps);
       project.setStatus(video.id, result.count ? `Found ${result.count} headshot${result.count > 1 ? 's' : ''}. Check the bars, then export.` : 'No headshots were found. You can add bars by hand.');
-      if (result.expires_at) showHold({ credits: 2, expires_at: result.expires_at, server_now: result.server_now });
     } catch (err) {
       project.setStatus(video.id, err.message || 'Detection failed.', true);
     } finally {
@@ -134,6 +96,7 @@ export function initStudio(cfg) {
   const panel = (which) => {
     ['idle', 'processing', 'video', 'error'].forEach((k) => { if (ui[k]) ui[k].style.display = 'none'; });
     if (ui.actions) ui.actions.style.display = 'none';
+    $('previewPanel')?.classList.toggle('has-video', which === 'video');
     if (which === 'processing') ui.processing.style.display = 'flex';
     if (which === 'video') ui.video.style.display = 'block';
     if (which === 'error') { ui.idle.style.display = 'flex'; ui.error.style.display = 'block'; }
@@ -186,7 +149,7 @@ export function initStudio(cfg) {
       }
       const extra = [...(plan.warnings || []), ...(result.warnings || [])];
       cfg.onResult && cfg.onResult(plan, result);
-      project.newProject();                                   // the next montage is a new project (and a new detection hold)
+      project.newProject();                                   // the next montage is a new project (and a new detection session)
       say(extra.length ? `Done — ${extra[0]}` : 'Done — generate again anytime');
     } catch (err) {
       panel('error');
@@ -209,7 +172,6 @@ export function initStudio(cfg) {
   cleanupLocalExports().catch(() => {});
   window.JahviAuth.initialize().then(async (user) => {
     if (!user) { window.location.replace('login.html'); return; }
-    showHold(user.hold);
     await loadEffects();
     refreshButtons();
   }).catch((err) => console.error('Could not start:', err));

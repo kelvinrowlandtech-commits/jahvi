@@ -1,13 +1,12 @@
-// analyze_worker.js - runs in a Web Worker. Reads the song, builds the spectrogram, runs the cached beat model
+// analyze_worker.js - runs in a Web Worker. Reads the song, measures it (loudness, bass, sudden hits)
 // and returns numbers. Which beats are used is decided on the server.
-import * as ort from 'onnxruntime-web/wasm';
 import { ALL_FORMATS, AudioSampleSink, BlobSource, Input } from 'mediabunny';
-import { Resampler, measure, runModel } from './features.js';
+import { Resampler, measure } from './features.js';
 
 const MAX_SECONDS = 20 * 60;
 
 self.onmessage = async (event) => {
-  const { file, model, wasm, glue } = event.data;
+  const { file } = event.data;
   try {
     const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
     const track = await input.getPrimaryAudioTrack();
@@ -36,17 +35,8 @@ self.onmessage = async (event) => {
     if (y.length < 22050) throw new Error('That clip is too short to find beats in.');
     const features = measure(y);
 
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = {                              // blob: addresses, so nothing is looked up elsewhere
-      mjs: URL.createObjectURL(new Blob([glue], { type: 'text/javascript' })),
-      wasm: URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' })),
-    };
-    const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'] });
-    const logits = await runModel(ort, session, features, (p) => self.postMessage({ type: 'progress', progress: 0.6 + p * 0.39 }));
-    await session.release();
-
-    const L = features.L, body = new Float32Array(4 * L);
-    [logits, features.rms, features.bass, features.onset].forEach((a, i) => body.set(a, i * L));
+    const L = features.L, body = new Float32Array(3 * L);
+    [features.rms, features.bass, features.onset].forEach((a, i) => body.set(a, i * L));
     self.postMessage({ type: 'result', samples: y.length, body: body.buffer }, [body.buffer]);
   } catch (err) {
     self.postMessage({ type: 'error', message: (err && err.message) || 'The song could not be analysed.' });

@@ -98,14 +98,14 @@ class SongSuggestion(Base):
 
 
 class DetectionHold(Base):
-    """2 credits held when Auto Detect starts for a project. Applied to the export, or kept after 30 min."""
+    """A Find headshots session: which videos belong to a project. It costs nothing (cost is 0)."""
     __tablename__ = "detection_holds"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     user_id = Column(Integer, nullable=False, index=True)
     project_id = Column(String(64), nullable=False)
-    status = Column(String(10), nullable=False, default="held")    # held | applied | kept
-    cost = Column(Integer, nullable=False, default=2)
+    status = Column(String(10), nullable=False, default="held")    # held = open session
+    cost = Column(Integer, nullable=False, default=0)
     runs = Column(Integer, nullable=False, default=0)
     videos = Column(Text, nullable=False, default="{}")            # JSON {video_id: seconds}
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
@@ -171,3 +171,10 @@ def init_db():
         conn.execute(text(
             "UPDATE users SET has_purchased = true WHERE has_purchased = false AND EXISTS "
             "(SELECT 1 FROM payments p WHERE p.user_id = users.id AND p.status = 'success')"))
+        # give back credits that the old 30-minute hold took and that have not run out yet (safe to run every start)
+        conn.execute(text(
+            "WITH old AS (SELECT id, user_id, cost FROM detection_holds "
+            "             WHERE status = 'held' AND cost > 0 AND expires_at > now() FOR UPDATE), "
+            "cleared AS (UPDATE detection_holds SET cost = 0 WHERE id IN (SELECT id FROM old)) "
+            "UPDATE users SET credits = users.credits + back.total "
+            "FROM (SELECT user_id, SUM(cost) AS total FROM old GROUP BY user_id) back WHERE users.id = back.user_id"))

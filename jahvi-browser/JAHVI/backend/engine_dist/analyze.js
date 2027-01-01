@@ -1,1636 +1,3 @@
-var __defProp = Object.defineProperty;
-var __require = /* @__PURE__ */ ((x) => typeof require !== "undefined" ? require : typeof Proxy !== "undefined" ? new Proxy(x, {
-  get: (a, b) => (typeof require !== "undefined" ? require : a)[b]
-}) : x)(function(x) {
-  if (typeof require !== "undefined") return require.apply(this, arguments);
-  throw Error('Dynamic require of "' + x + '" is not supported');
-});
-var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
-};
-
-// node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs
-var ort_wasm_bundle_min_exports = {};
-__export(ort_wasm_bundle_min_exports, {
-  InferenceSession: () => Ln,
-  TRACE: () => Dt,
-  TRACE_FUNC_BEGIN: () => J,
-  TRACE_FUNC_END: () => Z,
-  Tensor: () => W,
-  default: () => vo,
-  env: () => I,
-  registerBackend: () => ce
-});
-var He = Object.defineProperty;
-var An = Object.getOwnPropertyDescriptor;
-var On = Object.getOwnPropertyNames;
-var In = Object.prototype.hasOwnProperty;
-var je = ((e) => typeof __require < "u" ? __require : typeof Proxy < "u" ? new Proxy(e, { get: (t, n) => (typeof __require < "u" ? __require : t)[n] }) : e)(function(e) {
-  if (typeof __require < "u") return __require.apply(this, arguments);
-  throw Error('Dynamic require of "' + e + '" is not supported');
-});
-var E = (e, t) => () => (e && (t = e(e = 0)), t);
-var Ve = (e, t) => {
-  for (var n in t) He(e, n, { get: t[n], enumerable: true });
-};
-var Pn = (e, t, n, o) => {
-  if (t && typeof t == "object" || typeof t == "function") for (let r of On(t)) !In.call(e, r) && r !== n && He(e, r, { get: () => t[r], enumerable: !(o = An(t, r)) || o.enumerable });
-  return e;
-};
-var lt = (e) => Pn(He({}, "__esModule", { value: true }), e);
-var be;
-var Y;
-var ce;
-var xn;
-var pt;
-var Ye = E(() => {
-  "use strict";
-  be = /* @__PURE__ */ new Map(), Y = [], ce = (e, t, n) => {
-    if (t && typeof t.init == "function" && typeof t.createInferenceSessionHandler == "function") {
-      let o = be.get(e);
-      if (o === void 0) be.set(e, { backend: t, priority: n });
-      else {
-        if (o.priority > n) return;
-        if (o.priority === n && o.backend !== t) throw new Error(`cannot register backend "${e}" using priority ${n}`);
-      }
-      if (n >= 0) {
-        let r = Y.indexOf(e);
-        r !== -1 && Y.splice(r, 1);
-        for (let i = 0; i < Y.length; i++) if (be.get(Y[i]).priority <= n) {
-          Y.splice(i, 0, e);
-          return;
-        }
-        Y.push(e);
-      }
-      return;
-    }
-    throw new TypeError("not a valid backend");
-  }, xn = async (e) => {
-    let t = be.get(e);
-    if (!t) return "backend not found.";
-    if (t.initialized) return t.backend;
-    if (t.aborted) return t.error;
-    {
-      let n = !!t.initPromise;
-      try {
-        return n || (t.initPromise = t.backend.init(e)), await t.initPromise, t.initialized = true, t.backend;
-      } catch (o) {
-        return n || (t.error = `${o}`, t.aborted = true), t.error;
-      } finally {
-        delete t.initPromise;
-      }
-    }
-  }, pt = async (e) => {
-    let t = e.executionProviders || [], n = t.map((u) => typeof u == "string" ? u : u.name), o = n.length === 0 ? Y : n, r, i = [], a = /* @__PURE__ */ new Set();
-    for (let u of o) {
-      let f = await xn(u);
-      typeof f == "string" ? i.push({ name: u, err: f }) : (r || (r = f), r === f && a.add(u));
-    }
-    if (!r) throw new Error(`no available backend found. ERR: ${i.map((u) => `[${u.name}] ${u.err}`).join(", ")}`);
-    for (let { name: u, err: f } of i) n.includes(u) && console.warn(`removing requested execution provider "${u}" from session options because it is not available: ${f}`);
-    let s = t.filter((u) => a.has(typeof u == "string" ? u : u.name));
-    return [r, new Proxy(e, { get: (u, f) => f === "executionProviders" ? s : Reflect.get(u, f) })];
-  };
-});
-var mt = E(() => {
-  "use strict";
-  Ye();
-});
-var wt;
-var ht = E(() => {
-  "use strict";
-  wt = "1.22.0";
-});
-var yt;
-var C;
-var qe = E(() => {
-  "use strict";
-  ht();
-  yt = "warning", C = { wasm: {}, webgl: {}, webgpu: {}, versions: { common: wt }, set logLevel(e) {
-    if (e !== void 0) {
-      if (typeof e != "string" || ["verbose", "info", "warning", "error", "fatal"].indexOf(e) === -1) throw new Error(`Unsupported logging level: ${e}`);
-      yt = e;
-    }
-  }, get logLevel() {
-    return yt;
-  } };
-  Object.defineProperty(C, "logLevel", { enumerable: true });
-});
-var I;
-var bt = E(() => {
-  "use strict";
-  qe();
-  I = C;
-});
-var gt;
-var Et;
-var Tt = E(() => {
-  "use strict";
-  gt = (e, t) => {
-    let n = typeof document < "u" ? document.createElement("canvas") : new OffscreenCanvas(1, 1);
-    n.width = e.dims[3], n.height = e.dims[2];
-    let o = n.getContext("2d");
-    if (o != null) {
-      let r, i;
-      t?.tensorLayout !== void 0 && t.tensorLayout === "NHWC" ? (r = e.dims[2], i = e.dims[3]) : (r = e.dims[3], i = e.dims[2]);
-      let a = t?.format !== void 0 ? t.format : "RGB", s = t?.norm, u, f;
-      s === void 0 || s.mean === void 0 ? u = [255, 255, 255, 255] : typeof s.mean == "number" ? u = [s.mean, s.mean, s.mean, s.mean] : (u = [s.mean[0], s.mean[1], s.mean[2], 0], s.mean[3] !== void 0 && (u[3] = s.mean[3])), s === void 0 || s.bias === void 0 ? f = [0, 0, 0, 0] : typeof s.bias == "number" ? f = [s.bias, s.bias, s.bias, s.bias] : (f = [s.bias[0], s.bias[1], s.bias[2], 0], s.bias[3] !== void 0 && (f[3] = s.bias[3]));
-      let c = i * r, l = 0, d = c, p = c * 2, w = -1;
-      a === "RGBA" ? (l = 0, d = c, p = c * 2, w = c * 3) : a === "RGB" ? (l = 0, d = c, p = c * 2) : a === "RBG" && (l = 0, p = c, d = c * 2);
-      for (let b = 0; b < i; b++) for (let O = 0; O < r; O++) {
-        let m = (e.data[l++] - f[0]) * u[0], h = (e.data[d++] - f[1]) * u[1], P = (e.data[p++] - f[2]) * u[2], g = w === -1 ? 255 : (e.data[w++] - f[3]) * u[3];
-        o.fillStyle = "rgba(" + m + "," + h + "," + P + "," + g + ")", o.fillRect(O, b, 1, 1);
-      }
-      if ("toDataURL" in n) return n.toDataURL();
-      throw new Error("toDataURL is not supported");
-    } else throw new Error("Can not access image data");
-  }, Et = (e, t) => {
-    let n = typeof document < "u" ? document.createElement("canvas").getContext("2d") : new OffscreenCanvas(1, 1).getContext("2d"), o;
-    if (n != null) {
-      let r, i, a;
-      t?.tensorLayout !== void 0 && t.tensorLayout === "NHWC" ? (r = e.dims[2], i = e.dims[1], a = e.dims[3]) : (r = e.dims[3], i = e.dims[2], a = e.dims[1]);
-      let s = t !== void 0 && t.format !== void 0 ? t.format : "RGB", u = t?.norm, f, c;
-      u === void 0 || u.mean === void 0 ? f = [255, 255, 255, 255] : typeof u.mean == "number" ? f = [u.mean, u.mean, u.mean, u.mean] : (f = [u.mean[0], u.mean[1], u.mean[2], 255], u.mean[3] !== void 0 && (f[3] = u.mean[3])), u === void 0 || u.bias === void 0 ? c = [0, 0, 0, 0] : typeof u.bias == "number" ? c = [u.bias, u.bias, u.bias, u.bias] : (c = [u.bias[0], u.bias[1], u.bias[2], 0], u.bias[3] !== void 0 && (c[3] = u.bias[3]));
-      let l = i * r;
-      if (t !== void 0 && (t.format !== void 0 && a === 4 && t.format !== "RGBA" || a === 3 && t.format !== "RGB" && t.format !== "BGR")) throw new Error("Tensor format doesn't match input tensor dims");
-      let d = 4, p = 0, w = 1, b = 2, O = 3, m = 0, h = l, P = l * 2, g = -1;
-      s === "RGBA" ? (m = 0, h = l, P = l * 2, g = l * 3) : s === "RGB" ? (m = 0, h = l, P = l * 2) : s === "RBG" && (m = 0, P = l, h = l * 2), o = n.createImageData(r, i);
-      for (let S = 0; S < i * r; p += d, w += d, b += d, O += d, S++) o.data[p] = (e.data[m++] - c[0]) * f[0], o.data[w] = (e.data[h++] - c[1]) * f[1], o.data[b] = (e.data[P++] - c[2]) * f[2], o.data[O] = g === -1 ? 255 : (e.data[g++] - c[3]) * f[3];
-    } else throw new Error("Can not access image data");
-    return o;
-  };
-});
-var Je;
-var St;
-var At;
-var Ot;
-var It;
-var Pt;
-var xt = E(() => {
-  "use strict";
-  ge();
-  Je = (e, t) => {
-    if (e === void 0) throw new Error("Image buffer must be defined");
-    if (t.height === void 0 || t.width === void 0) throw new Error("Image height and width must be defined");
-    if (t.tensorLayout === "NHWC") throw new Error("NHWC Tensor layout is not supported yet");
-    let { height: n, width: o } = t, r = t.norm ?? { mean: 255, bias: 0 }, i, a;
-    typeof r.mean == "number" ? i = [r.mean, r.mean, r.mean, r.mean] : i = [r.mean[0], r.mean[1], r.mean[2], r.mean[3] ?? 255], typeof r.bias == "number" ? a = [r.bias, r.bias, r.bias, r.bias] : a = [r.bias[0], r.bias[1], r.bias[2], r.bias[3] ?? 0];
-    let s = t.format !== void 0 ? t.format : "RGBA", u = t.tensorFormat !== void 0 && t.tensorFormat !== void 0 ? t.tensorFormat : "RGB", f = n * o, c = u === "RGBA" ? new Float32Array(f * 4) : new Float32Array(f * 3), l = 4, d = 0, p = 1, w = 2, b = 3, O = 0, m = f, h = f * 2, P = -1;
-    s === "RGB" && (l = 3, d = 0, p = 1, w = 2, b = -1), u === "RGBA" ? P = f * 3 : u === "RBG" ? (O = 0, h = f, m = f * 2) : u === "BGR" && (h = 0, m = f, O = f * 2);
-    for (let S = 0; S < f; S++, d += l, w += l, p += l, b += l) c[O++] = (e[d] + a[0]) / i[0], c[m++] = (e[p] + a[1]) / i[1], c[h++] = (e[w] + a[2]) / i[2], P !== -1 && b !== -1 && (c[P++] = (e[b] + a[3]) / i[3]);
-    return u === "RGBA" ? new U("float32", c, [1, 4, n, o]) : new U("float32", c, [1, 3, n, o]);
-  }, St = async (e, t) => {
-    let n = typeof HTMLImageElement < "u" && e instanceof HTMLImageElement, o = typeof ImageData < "u" && e instanceof ImageData, r = typeof ImageBitmap < "u" && e instanceof ImageBitmap, i = typeof e == "string", a, s = t ?? {}, u = () => {
-      if (typeof document < "u") return document.createElement("canvas");
-      if (typeof OffscreenCanvas < "u") return new OffscreenCanvas(1, 1);
-      throw new Error("Canvas is not supported");
-    }, f = (c) => typeof HTMLCanvasElement < "u" && c instanceof HTMLCanvasElement || c instanceof OffscreenCanvas ? c.getContext("2d") : null;
-    if (n) {
-      let c = u();
-      c.width = e.width, c.height = e.height;
-      let l = f(c);
-      if (l != null) {
-        let d = e.height, p = e.width;
-        if (t !== void 0 && t.resizedHeight !== void 0 && t.resizedWidth !== void 0 && (d = t.resizedHeight, p = t.resizedWidth), t !== void 0) {
-          if (s = t, t.tensorFormat !== void 0) throw new Error("Image input config format must be RGBA for HTMLImageElement");
-          s.tensorFormat = "RGBA", s.height = d, s.width = p;
-        } else s.tensorFormat = "RGBA", s.height = d, s.width = p;
-        l.drawImage(e, 0, 0), a = l.getImageData(0, 0, p, d).data;
-      } else throw new Error("Can not access image data");
-    } else if (o) {
-      let c, l;
-      if (t !== void 0 && t.resizedWidth !== void 0 && t.resizedHeight !== void 0 ? (c = t.resizedHeight, l = t.resizedWidth) : (c = e.height, l = e.width), t !== void 0 && (s = t), s.format = "RGBA", s.height = c, s.width = l, t !== void 0) {
-        let d = u();
-        d.width = l, d.height = c;
-        let p = f(d);
-        if (p != null) p.putImageData(e, 0, 0), a = p.getImageData(0, 0, l, c).data;
-        else throw new Error("Can not access image data");
-      } else a = e.data;
-    } else if (r) {
-      if (t === void 0) throw new Error("Please provide image config with format for Imagebitmap");
-      let c = u();
-      c.width = e.width, c.height = e.height;
-      let l = f(c);
-      if (l != null) {
-        let d = e.height, p = e.width;
-        return l.drawImage(e, 0, 0, p, d), a = l.getImageData(0, 0, p, d).data, s.height = d, s.width = p, Je(a, s);
-      } else throw new Error("Can not access image data");
-    } else {
-      if (i) return new Promise((c, l) => {
-        let d = u(), p = f(d);
-        if (!e || !p) return l();
-        let w = new Image();
-        w.crossOrigin = "Anonymous", w.src = e, w.onload = () => {
-          d.width = w.width, d.height = w.height, p.drawImage(w, 0, 0, d.width, d.height);
-          let b = p.getImageData(0, 0, d.width, d.height);
-          s.height = d.height, s.width = d.width, c(Je(b.data, s));
-        };
-      });
-      throw new Error("Input data provided is not supported - aborted tensor creation");
-    }
-    if (a !== void 0) return Je(a, s);
-    throw new Error("Input data provided is not supported - aborted tensor creation");
-  }, At = (e, t) => {
-    let { width: n, height: o, download: r, dispose: i } = t, a = [1, o, n, 4];
-    return new U({ location: "texture", type: "float32", texture: e, dims: a, download: r, dispose: i });
-  }, Ot = (e, t) => {
-    let { dataType: n, dims: o, download: r, dispose: i } = t;
-    return new U({ location: "gpu-buffer", type: n ?? "float32", gpuBuffer: e, dims: o, download: r, dispose: i });
-  }, It = (e, t) => {
-    let { dataType: n, dims: o, download: r, dispose: i } = t;
-    return new U({ location: "ml-tensor", type: n ?? "float32", mlTensor: e, dims: o, download: r, dispose: i });
-  }, Pt = (e, t, n) => new U({ location: "cpu-pinned", type: e, data: t, dims: n ?? [t.length] });
-});
-var q;
-var de;
-var Lt;
-var vt;
-var Bt = E(() => {
-  "use strict";
-  q = /* @__PURE__ */ new Map([["float32", Float32Array], ["uint8", Uint8Array], ["int8", Int8Array], ["uint16", Uint16Array], ["int16", Int16Array], ["int32", Int32Array], ["bool", Uint8Array], ["float64", Float64Array], ["uint32", Uint32Array], ["int4", Uint8Array], ["uint4", Uint8Array]]), de = /* @__PURE__ */ new Map([[Float32Array, "float32"], [Uint8Array, "uint8"], [Int8Array, "int8"], [Uint16Array, "uint16"], [Int16Array, "int16"], [Int32Array, "int32"], [Float64Array, "float64"], [Uint32Array, "uint32"]]), Lt = false, vt = () => {
-    if (!Lt) {
-      Lt = true;
-      let e = typeof BigInt64Array < "u" && BigInt64Array.from, t = typeof BigUint64Array < "u" && BigUint64Array.from, n = globalThis.Float16Array, o = typeof n < "u" && n.from;
-      e && (q.set("int64", BigInt64Array), de.set(BigInt64Array, "int64")), t && (q.set("uint64", BigUint64Array), de.set(BigUint64Array, "uint64")), o ? (q.set("float16", n), de.set(n, "float16")) : q.set("float16", Uint16Array);
-    }
-  };
-});
-var Ut;
-var _t;
-var Mt = E(() => {
-  "use strict";
-  ge();
-  Ut = (e) => {
-    let t = 1;
-    for (let n = 0; n < e.length; n++) {
-      let o = e[n];
-      if (typeof o != "number" || !Number.isSafeInteger(o)) throw new TypeError(`dims[${n}] must be an integer, got: ${o}`);
-      if (o < 0) throw new RangeError(`dims[${n}] must be a non-negative integer, got: ${o}`);
-      t *= o;
-    }
-    return t;
-  }, _t = (e, t) => {
-    switch (e.location) {
-      case "cpu":
-        return new U(e.type, e.data, t);
-      case "cpu-pinned":
-        return new U({ location: "cpu-pinned", data: e.data, type: e.type, dims: t });
-      case "texture":
-        return new U({ location: "texture", texture: e.texture, type: e.type, dims: t });
-      case "gpu-buffer":
-        return new U({ location: "gpu-buffer", gpuBuffer: e.gpuBuffer, type: e.type, dims: t });
-      case "ml-tensor":
-        return new U({ location: "ml-tensor", mlTensor: e.mlTensor, type: e.type, dims: t });
-      default:
-        throw new Error(`tensorReshape: tensor location ${e.location} is not supported`);
-    }
-  };
-});
-var U;
-var ge = E(() => {
-  "use strict";
-  Tt();
-  xt();
-  Bt();
-  Mt();
-  U = class {
-    constructor(t, n, o) {
-      vt();
-      let r, i;
-      if (typeof t == "object" && "location" in t) switch (this.dataLocation = t.location, r = t.type, i = t.dims, t.location) {
-        case "cpu-pinned": {
-          let s = q.get(r);
-          if (!s) throw new TypeError(`unsupported type "${r}" to create tensor from pinned buffer`);
-          if (!(t.data instanceof s)) throw new TypeError(`buffer should be of type ${s.name}`);
-          this.cpuData = t.data;
-          break;
-        }
-        case "texture": {
-          if (r !== "float32") throw new TypeError(`unsupported type "${r}" to create tensor from texture`);
-          this.gpuTextureData = t.texture, this.downloader = t.download, this.disposer = t.dispose;
-          break;
-        }
-        case "gpu-buffer": {
-          if (r !== "float32" && r !== "float16" && r !== "int32" && r !== "int64" && r !== "uint32" && r !== "uint8" && r !== "bool" && r !== "uint4" && r !== "int4") throw new TypeError(`unsupported type "${r}" to create tensor from gpu buffer`);
-          this.gpuBufferData = t.gpuBuffer, this.downloader = t.download, this.disposer = t.dispose;
-          break;
-        }
-        case "ml-tensor": {
-          if (r !== "float32" && r !== "float16" && r !== "int32" && r !== "int64" && r !== "uint32" && r !== "uint64" && r !== "int8" && r !== "uint8" && r !== "bool" && r !== "uint4" && r !== "int4") throw new TypeError(`unsupported type "${r}" to create tensor from MLTensor`);
-          this.mlTensorData = t.mlTensor, this.downloader = t.download, this.disposer = t.dispose;
-          break;
-        }
-        default:
-          throw new Error(`Tensor constructor: unsupported location '${this.dataLocation}'`);
-      }
-      else {
-        let s, u;
-        if (typeof t == "string") if (r = t, u = o, t === "string") {
-          if (!Array.isArray(n)) throw new TypeError("A string tensor's data must be a string array.");
-          s = n;
-        } else {
-          let f = q.get(t);
-          if (f === void 0) throw new TypeError(`Unsupported tensor type: ${t}.`);
-          if (Array.isArray(n)) {
-            if (t === "float16" && f === Uint16Array || t === "uint4" || t === "int4") throw new TypeError(`Creating a ${t} tensor from number array is not supported. Please use ${f.name} as data.`);
-            t === "uint64" || t === "int64" ? s = f.from(n, BigInt) : s = f.from(n);
-          } else if (n instanceof f) s = n;
-          else if (n instanceof Uint8ClampedArray) if (t === "uint8") s = Uint8Array.from(n);
-          else throw new TypeError("A Uint8ClampedArray tensor's data must be type of uint8");
-          else if (t === "float16" && n instanceof Uint16Array && f !== Uint16Array) s = new globalThis.Float16Array(n.buffer, n.byteOffset, n.length);
-          else throw new TypeError(`A ${r} tensor's data must be type of ${f}`);
-        }
-        else if (u = n, Array.isArray(t)) {
-          if (t.length === 0) throw new TypeError("Tensor type cannot be inferred from an empty array.");
-          let f = typeof t[0];
-          if (f === "string") r = "string", s = t;
-          else if (f === "boolean") r = "bool", s = Uint8Array.from(t);
-          else throw new TypeError(`Invalid element type of data array: ${f}.`);
-        } else if (t instanceof Uint8ClampedArray) r = "uint8", s = Uint8Array.from(t);
-        else {
-          let f = de.get(t.constructor);
-          if (f === void 0) throw new TypeError(`Unsupported type for tensor data: ${t.constructor}.`);
-          r = f, s = t;
-        }
-        if (u === void 0) u = [s.length];
-        else if (!Array.isArray(u)) throw new TypeError("A tensor's dims must be a number array");
-        i = u, this.cpuData = s, this.dataLocation = "cpu";
-      }
-      let a = Ut(i);
-      if (this.cpuData && a !== this.cpuData.length && !((r === "uint4" || r === "int4") && Math.ceil(a / 2) === this.cpuData.length)) throw new Error(`Tensor's size(${a}) does not match data length(${this.cpuData.length}).`);
-      this.type = r, this.dims = i, this.size = a;
-    }
-    static async fromImage(t, n) {
-      return St(t, n);
-    }
-    static fromTexture(t, n) {
-      return At(t, n);
-    }
-    static fromGpuBuffer(t, n) {
-      return Ot(t, n);
-    }
-    static fromMLTensor(t, n) {
-      return It(t, n);
-    }
-    static fromPinnedBuffer(t, n, o) {
-      return Pt(t, n, o);
-    }
-    toDataURL(t) {
-      return gt(this, t);
-    }
-    toImageData(t) {
-      return Et(this, t);
-    }
-    get data() {
-      if (this.ensureValid(), !this.cpuData) throw new Error("The data is not on CPU. Use `getData()` to download GPU data to CPU, or use `texture` or `gpuBuffer` property to access the GPU data directly.");
-      return this.cpuData;
-    }
-    get location() {
-      return this.dataLocation;
-    }
-    get texture() {
-      if (this.ensureValid(), !this.gpuTextureData) throw new Error("The data is not stored as a WebGL texture.");
-      return this.gpuTextureData;
-    }
-    get gpuBuffer() {
-      if (this.ensureValid(), !this.gpuBufferData) throw new Error("The data is not stored as a WebGPU buffer.");
-      return this.gpuBufferData;
-    }
-    get mlTensor() {
-      if (this.ensureValid(), !this.mlTensorData) throw new Error("The data is not stored as a WebNN MLTensor.");
-      return this.mlTensorData;
-    }
-    async getData(t) {
-      switch (this.ensureValid(), this.dataLocation) {
-        case "cpu":
-        case "cpu-pinned":
-          return this.data;
-        case "texture":
-        case "gpu-buffer":
-        case "ml-tensor": {
-          if (!this.downloader) throw new Error("The current tensor is not created with a specified data downloader.");
-          if (this.isDownloading) throw new Error("The current tensor is being downloaded.");
-          try {
-            this.isDownloading = true;
-            let n = await this.downloader();
-            return this.downloader = void 0, this.dataLocation = "cpu", this.cpuData = n, t && this.disposer && (this.disposer(), this.disposer = void 0), n;
-          } finally {
-            this.isDownloading = false;
-          }
-        }
-        default:
-          throw new Error(`cannot get data from location: ${this.dataLocation}`);
-      }
-    }
-    dispose() {
-      if (this.isDownloading) throw new Error("The current tensor is being downloaded.");
-      this.disposer && (this.disposer(), this.disposer = void 0), this.cpuData = void 0, this.gpuTextureData = void 0, this.gpuBufferData = void 0, this.mlTensorData = void 0, this.downloader = void 0, this.isDownloading = void 0, this.dataLocation = "none";
-    }
-    ensureValid() {
-      if (this.dataLocation === "none") throw new Error("The tensor is disposed.");
-    }
-    reshape(t) {
-      if (this.ensureValid(), this.downloader || this.disposer) throw new Error("Cannot reshape a tensor that owns GPU resource.");
-      return _t(this, t);
-    }
-  };
-});
-var W;
-var Ze = E(() => {
-  "use strict";
-  ge();
-  W = U;
-});
-var Dt;
-var Ct;
-var J;
-var Z;
-var Xe = E(() => {
-  "use strict";
-  qe();
-  Dt = (e, t) => {
-    (typeof C.trace > "u" ? !C.wasm.trace : !C.trace) || console.timeStamp(`${e}::ORT::${t}`);
-  }, Ct = (e, t) => {
-    let n = new Error().stack?.split(/\r\n|\r|\n/g) || [], o = false;
-    for (let r = 0; r < n.length; r++) {
-      if (o && !n[r].includes("TRACE_FUNC")) {
-        let i = `FUNC_${e}::${n[r].trim().split(" ")[1]}`;
-        t && (i += `::${t}`), Dt("CPU", i);
-        return;
-      }
-      n[r].includes("TRACE_FUNC") && (o = true);
-    }
-  }, J = (e) => {
-    (typeof C.trace > "u" ? !C.wasm.trace : !C.trace) || Ct("BEGIN", e);
-  }, Z = (e) => {
-    (typeof C.trace > "u" ? !C.wasm.trace : !C.trace) || Ct("END", e);
-  };
-});
-var Ee;
-var Rt = E(() => {
-  "use strict";
-  Ye();
-  Ze();
-  Xe();
-  Ee = class e {
-    constructor(t) {
-      this.handler = t;
-    }
-    async run(t, n, o) {
-      J();
-      let r = {}, i = {};
-      if (typeof t != "object" || t === null || t instanceof W || Array.isArray(t)) throw new TypeError("'feeds' must be an object that use input names as keys and OnnxValue as corresponding values.");
-      let a = true;
-      if (typeof n == "object") {
-        if (n === null) throw new TypeError("Unexpected argument[1]: cannot be null.");
-        if (n instanceof W) throw new TypeError("'fetches' cannot be a Tensor");
-        if (Array.isArray(n)) {
-          if (n.length === 0) throw new TypeError("'fetches' cannot be an empty array.");
-          a = false;
-          for (let f of n) {
-            if (typeof f != "string") throw new TypeError("'fetches' must be a string array or an object.");
-            if (this.outputNames.indexOf(f) === -1) throw new RangeError(`'fetches' contains invalid output name: ${f}.`);
-            r[f] = null;
-          }
-          if (typeof o == "object" && o !== null) i = o;
-          else if (typeof o < "u") throw new TypeError("'options' must be an object.");
-        } else {
-          let f = false, c = Object.getOwnPropertyNames(n);
-          for (let l of this.outputNames) if (c.indexOf(l) !== -1) {
-            let d = n[l];
-            (d === null || d instanceof W) && (f = true, a = false, r[l] = d);
-          }
-          if (f) {
-            if (typeof o == "object" && o !== null) i = o;
-            else if (typeof o < "u") throw new TypeError("'options' must be an object.");
-          } else i = n;
-        }
-      } else if (typeof n < "u") throw new TypeError("Unexpected argument[1]: must be 'fetches' or 'options'.");
-      for (let f of this.inputNames) if (typeof t[f] > "u") throw new Error(`input '${f}' is missing in 'feeds'.`);
-      if (a) for (let f of this.outputNames) r[f] = null;
-      let s = await this.handler.run(t, r, i), u = {};
-      for (let f in s) if (Object.hasOwnProperty.call(s, f)) {
-        let c = s[f];
-        c instanceof W ? u[f] = c : u[f] = new W(c.type, c.data, c.dims);
-      }
-      return Z(), u;
-    }
-    async release() {
-      return this.handler.dispose();
-    }
-    static async create(t, n, o, r) {
-      J();
-      let i, a = {};
-      if (typeof t == "string") {
-        if (i = t, typeof n == "object" && n !== null) a = n;
-        else if (typeof n < "u") throw new TypeError("'options' must be an object.");
-      } else if (t instanceof Uint8Array) {
-        if (i = t, typeof n == "object" && n !== null) a = n;
-        else if (typeof n < "u") throw new TypeError("'options' must be an object.");
-      } else if (t instanceof ArrayBuffer || typeof SharedArrayBuffer < "u" && t instanceof SharedArrayBuffer) {
-        let c = t, l = 0, d = t.byteLength;
-        if (typeof n == "object" && n !== null) a = n;
-        else if (typeof n == "number") {
-          if (l = n, !Number.isSafeInteger(l)) throw new RangeError("'byteOffset' must be an integer.");
-          if (l < 0 || l >= c.byteLength) throw new RangeError(`'byteOffset' is out of range [0, ${c.byteLength}).`);
-          if (d = t.byteLength - l, typeof o == "number") {
-            if (d = o, !Number.isSafeInteger(d)) throw new RangeError("'byteLength' must be an integer.");
-            if (d <= 0 || l + d > c.byteLength) throw new RangeError(`'byteLength' is out of range (0, ${c.byteLength - l}].`);
-            if (typeof r == "object" && r !== null) a = r;
-            else if (typeof r < "u") throw new TypeError("'options' must be an object.");
-          } else if (typeof o < "u") throw new TypeError("'byteLength' must be a number.");
-        } else if (typeof n < "u") throw new TypeError("'options' must be an object.");
-        i = new Uint8Array(c, l, d);
-      } else throw new TypeError("Unexpected argument[0]: must be 'path' or 'buffer'.");
-      let [s, u] = await pt(a), f = await s.createInferenceSessionHandler(i, u);
-      return Z(), new e(f);
-    }
-    startProfiling() {
-      this.handler.startProfiling();
-    }
-    endProfiling() {
-      this.handler.endProfiling();
-    }
-    get inputNames() {
-      return this.handler.inputNames;
-    }
-    get outputNames() {
-      return this.handler.outputNames;
-    }
-    get inputMetadata() {
-      return this.handler.inputMetadata;
-    }
-    get outputMetadata() {
-      return this.handler.outputMetadata;
-    }
-  };
-});
-var Ln;
-var Ft = E(() => {
-  "use strict";
-  Rt();
-  Ln = Ee;
-});
-var kt = E(() => {
-  "use strict";
-});
-var Nt = E(() => {
-  "use strict";
-});
-var Wt = E(() => {
-  "use strict";
-});
-var Gt = E(() => {
-  "use strict";
-});
-var Ke = {};
-Ve(Ke, { InferenceSession: () => Ln, TRACE: () => Dt, TRACE_FUNC_BEGIN: () => J, TRACE_FUNC_END: () => Z, Tensor: () => W, env: () => I, registerBackend: () => ce });
-var X = E(() => {
-  "use strict";
-  mt();
-  bt();
-  Ft();
-  Ze();
-  kt();
-  Nt();
-  Xe();
-  Wt();
-  Gt();
-});
-var Te = E(() => {
-  "use strict";
-});
-var jt = {};
-Ve(jt, { default: () => vn });
-var zt;
-var Ht;
-var vn;
-var Vt = E(() => {
-  "use strict";
-  Qe();
-  K();
-  Se();
-  zt = "ort-wasm-proxy-worker", Ht = globalThis.self?.name === zt;
-  Ht && (self.onmessage = (e) => {
-    let { type: t, in: n } = e.data;
-    try {
-      switch (t) {
-        case "init-wasm":
-          Ae(n.wasm).then(() => {
-            Oe(n).then(() => {
-              postMessage({ type: t });
-            }, (o) => {
-              postMessage({ type: t, err: o });
-            });
-          }, (o) => {
-            postMessage({ type: t, err: o });
-          });
-          break;
-        case "init-ep": {
-          let { epName: o, env: r } = n;
-          Ie(r, o).then(() => {
-            postMessage({ type: t });
-          }, (i) => {
-            postMessage({ type: t, err: i });
-          });
-          break;
-        }
-        case "copy-from": {
-          let { buffer: o } = n, r = le(o);
-          postMessage({ type: t, out: r });
-          break;
-        }
-        case "create": {
-          let { model: o, options: r } = n;
-          Pe(o, r).then((i) => {
-            postMessage({ type: t, out: i });
-          }, (i) => {
-            postMessage({ type: t, err: i });
-          });
-          break;
-        }
-        case "release":
-          xe(n), postMessage({ type: t });
-          break;
-        case "run": {
-          let { sessionId: o, inputIndices: r, inputs: i, outputIndices: a, options: s } = n;
-          Le(o, r, i, a, new Array(a.length).fill(null), s).then((u) => {
-            u.some((f) => f[3] !== "cpu") ? postMessage({ type: t, err: "Proxy does not support non-cpu tensor location." }) : postMessage({ type: t, out: u }, Be([...i, ...u]));
-          }, (u) => {
-            postMessage({ type: t, err: u });
-          });
-          break;
-        }
-        case "end-profiling":
-          ve(n), postMessage({ type: t });
-          break;
-        default:
-      }
-    } catch (o) {
-      postMessage({ type: t, err: o });
-    }
-  });
-  vn = Ht ? null : (e) => new Worker(e ?? R, { type: "module", name: zt });
-});
-var Jt;
-var Bn;
-var Un;
-var R;
-var Ue;
-var et;
-var _n;
-var Mn;
-var Zt;
-var Dn;
-var Yt;
-var Xt;
-var qt;
-var Kt;
-var Se = E(() => {
-  "use strict";
-  Te();
-  Jt = typeof location > "u" ? void 0 : location.origin, Bn = "file:///jahvi-analyze.js" > "file:" && "file:///jahvi-analyze.js" < "file;", Un = () => {
-    if (true) {
-      if (Bn) {
-        let e = URL;
-        return new URL(new e("ort.wasm.bundle.min.mjs", "file:///jahvi-analyze.js").href, Jt).href;
-      }
-      return "file:///jahvi-analyze.js";
-    }
-  }, R = Un(), Ue = () => {
-    if (R && !R.startsWith("blob:")) return R.substring(0, R.lastIndexOf("/") + 1);
-  }, et = (e, t) => {
-    try {
-      let n = t ?? R;
-      return (n ? new URL(e, n) : new URL(e)).origin === Jt;
-    } catch {
-      return false;
-    }
-  }, _n = (e, t) => {
-    let n = t ?? R;
-    try {
-      return (n ? new URL(e, n) : new URL(e)).href;
-    } catch {
-      return;
-    }
-  }, Mn = (e, t) => `${t ?? "./"}${e}`, Zt = async (e) => {
-    let n = await (await fetch(e, { credentials: "same-origin" })).blob();
-    return URL.createObjectURL(n);
-  }, Dn = async (e) => (await import(
-    /*webpackIgnore:true*/
-    e
-  )).default, Yt = (Vt(), lt(jt)).default, Xt = async () => {
-    if (!R) throw new Error("Failed to load proxy worker: cannot determine the script source URL.");
-    if (et(R)) return [void 0, Yt()];
-    let e = await Zt(R);
-    return [e, Yt(e)];
-  }, qt = void 0, Kt = async (e, t, n) => {
-    if (!e && !t && qt && R && et(R)) return [void 0, qt];
-    {
-      let o = "ort-wasm-simd-threaded.mjs", r = e ?? _n(o, t), i = n && r && !et(r, t), a = i ? await Zt(r) : r ?? Mn(o, t);
-      return [i ? a : void 0, await Dn(a)];
-    }
-  };
-});
-var tt;
-var nt;
-var _e;
-var Qt;
-var Cn;
-var Rn;
-var Fn;
-var Ae;
-var A;
-var K = E(() => {
-  "use strict";
-  Se();
-  nt = false, _e = false, Qt = false, Cn = () => {
-    if (typeof SharedArrayBuffer > "u") return false;
-    try {
-      return typeof MessageChannel < "u" && new MessageChannel().port1.postMessage(new SharedArrayBuffer(1)), WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 5, 4, 1, 3, 1, 1, 10, 11, 1, 9, 0, 65, 0, 254, 16, 2, 0, 26, 11]));
-    } catch {
-      return false;
-    }
-  }, Rn = () => {
-    try {
-      return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 30, 1, 28, 0, 65, 0, 253, 15, 253, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 253, 186, 1, 26, 11]));
-    } catch {
-      return false;
-    }
-  }, Fn = () => {
-    try {
-      return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 19, 1, 17, 0, 65, 1, 253, 15, 65, 2, 253, 15, 65, 3, 253, 15, 253, 147, 2, 11]));
-    } catch {
-      return false;
-    }
-  }, Ae = async (e) => {
-    if (nt) return Promise.resolve();
-    if (_e) throw new Error("multiple calls to 'initializeWebAssembly()' detected.");
-    if (Qt) throw new Error("previous call to 'initializeWebAssembly()' failed.");
-    _e = true;
-    let t = e.initTimeout, n = e.numThreads;
-    if (e.simd !== false) {
-      if (e.simd === "relaxed") {
-        if (!Fn()) throw new Error("Relaxed WebAssembly SIMD is not supported in the current environment.");
-      } else if (!Rn()) throw new Error("WebAssembly SIMD is not supported in the current environment.");
-    }
-    let o = Cn();
-    n > 1 && !o && (typeof self < "u" && !self.crossOriginIsolated && console.warn("env.wasm.numThreads is set to " + n + ", but this will not work unless you enable crossOriginIsolated mode. See https://web.dev/cross-origin-isolation-guide/ for more info."), console.warn("WebAssembly multi-threading is not supported in the current environment. Falling back to single-threading."), e.numThreads = n = 1);
-    let r = e.wasmPaths, i = typeof r == "string" ? r : void 0, a = r?.mjs, s = a?.href ?? a, u = r?.wasm, f = u?.href ?? u, c = e.wasmBinary, [l, d] = await Kt(s, i, n > 1), p = false, w = [];
-    if (t > 0 && w.push(new Promise((b) => {
-      setTimeout(() => {
-        p = true, b();
-      }, t);
-    })), w.push(new Promise((b, O) => {
-      let m = { numThreads: n };
-      if (c) m.wasmBinary = c;
-      else if (f || i) m.locateFile = (h) => f ?? i + h;
-      else if (s && s.indexOf("blob:") !== 0) m.locateFile = (h) => new URL(h, s).href;
-      else if (l) {
-        let h = Ue();
-        h && (m.locateFile = (P) => h + P);
-      }
-      d(m).then((h) => {
-        _e = false, nt = true, tt = h, b(), l && URL.revokeObjectURL(l);
-      }, (h) => {
-        _e = false, Qt = true, O(h);
-      });
-    })), await Promise.race(w), p) throw new Error(`WebAssembly backend initializing failed due to timeout: ${t}ms`);
-  }, A = () => {
-    if (nt && tt) return tt;
-    throw new Error("WebAssembly is not initialized yet.");
-  };
-});
-var F;
-var pe;
-var T;
-var Me = E(() => {
-  "use strict";
-  K();
-  F = (e, t) => {
-    let n = A(), o = n.lengthBytesUTF8(e) + 1, r = n._malloc(o);
-    return n.stringToUTF8(e, r, o), t.push(r), r;
-  }, pe = (e, t, n, o) => {
-    if (typeof e == "object" && e !== null) {
-      if (n.has(e)) throw new Error("Circular reference in options");
-      n.add(e);
-    }
-    Object.entries(e).forEach(([r, i]) => {
-      let a = t ? t + r : r;
-      if (typeof i == "object") pe(i, a + ".", n, o);
-      else if (typeof i == "string" || typeof i == "number") o(a, i.toString());
-      else if (typeof i == "boolean") o(a, i ? "1" : "0");
-      else throw new Error(`Can't handle extra config type: ${typeof i}`);
-    });
-  }, T = (e) => {
-    let t = A(), n = t.stackSave();
-    try {
-      let o = t.PTR_SIZE, r = t.stackAlloc(2 * o);
-      t._OrtGetLastError(r, r + o);
-      let i = Number(t.getValue(r, o === 4 ? "i32" : "i64")), a = t.getValue(r + o, "*"), s = a ? t.UTF8ToString(a) : "";
-      throw new Error(`${e} ERROR_CODE: ${i}, ERROR_MESSAGE: ${s}`);
-    } finally {
-      t.stackRestore(n);
-    }
-  };
-});
-var en;
-var tn = E(() => {
-  "use strict";
-  K();
-  Me();
-  en = (e) => {
-    let t = A(), n = 0, o = [], r = e || {};
-    try {
-      if (e?.logSeverityLevel === void 0) r.logSeverityLevel = 2;
-      else if (typeof e.logSeverityLevel != "number" || !Number.isInteger(e.logSeverityLevel) || e.logSeverityLevel < 0 || e.logSeverityLevel > 4) throw new Error(`log serverity level is not valid: ${e.logSeverityLevel}`);
-      if (e?.logVerbosityLevel === void 0) r.logVerbosityLevel = 0;
-      else if (typeof e.logVerbosityLevel != "number" || !Number.isInteger(e.logVerbosityLevel)) throw new Error(`log verbosity level is not valid: ${e.logVerbosityLevel}`);
-      e?.terminate === void 0 && (r.terminate = false);
-      let i = 0;
-      return e?.tag !== void 0 && (i = F(e.tag, o)), n = t._OrtCreateRunOptions(r.logSeverityLevel, r.logVerbosityLevel, !!r.terminate, i), n === 0 && T("Can't create run options."), e?.extra !== void 0 && pe(e.extra, "", /* @__PURE__ */ new WeakSet(), (a, s) => {
-        let u = F(a, o), f = F(s, o);
-        t._OrtAddRunConfigEntry(n, u, f) !== 0 && T(`Can't set a run config entry: ${a} - ${s}.`);
-      }), [n, o];
-    } catch (i) {
-      throw n !== 0 && t._OrtReleaseRunOptions(n), o.forEach((a) => t._free(a)), i;
-    }
-  };
-});
-var kn;
-var Nn;
-var Wn;
-var De;
-var Gn;
-var nn;
-var rn = E(() => {
-  "use strict";
-  K();
-  Me();
-  kn = (e) => {
-    switch (e) {
-      case "disabled":
-        return 0;
-      case "basic":
-        return 1;
-      case "extended":
-        return 2;
-      case "all":
-        return 99;
-      default:
-        throw new Error(`unsupported graph optimization level: ${e}`);
-    }
-  }, Nn = (e) => {
-    switch (e) {
-      case "sequential":
-        return 0;
-      case "parallel":
-        return 1;
-      default:
-        throw new Error(`unsupported execution mode: ${e}`);
-    }
-  }, Wn = (e) => {
-    e.extra || (e.extra = {}), e.extra.session || (e.extra.session = {});
-    let t = e.extra.session;
-    t.use_ort_model_bytes_directly || (t.use_ort_model_bytes_directly = "1"), e.executionProviders && e.executionProviders.some((n) => (typeof n == "string" ? n : n.name) === "webgpu") && (e.enableMemPattern = false);
-  }, De = (e, t, n, o) => {
-    let r = F(t, o), i = F(n, o);
-    A()._OrtAddSessionConfigEntry(e, r, i) !== 0 && T(`Can't set a session config entry: ${t} - ${n}.`);
-  }, Gn = async (e, t, n) => {
-    for (let o of t) {
-      let r = typeof o == "string" ? o : o.name, i = [];
-      switch (r) {
-        case "webnn":
-          if (r = "WEBNN", typeof o != "string") {
-            let l = o?.deviceType;
-            l && De(e, "deviceType", l, n);
-          }
-          break;
-        case "webgpu":
-          if (r = "JS", typeof o != "string") {
-            let c = o;
-            if (c?.preferredLayout) {
-              if (c.preferredLayout !== "NCHW" && c.preferredLayout !== "NHWC") throw new Error(`preferredLayout must be either 'NCHW' or 'NHWC': ${c.preferredLayout}`);
-              De(e, "preferredLayout", c.preferredLayout, n);
-            }
-          }
-          break;
-        case "wasm":
-        case "cpu":
-          continue;
-        default:
-          throw new Error(`not supported execution provider: ${r}`);
-      }
-      let a = F(r, n), s = i.length, u = 0, f = 0;
-      if (s > 0) {
-        u = A()._malloc(s * A().PTR_SIZE), n.push(u), f = A()._malloc(s * A().PTR_SIZE), n.push(f);
-        for (let c = 0; c < s; c++) A().setValue(u + c * A().PTR_SIZE, i[c][0], "*"), A().setValue(f + c * A().PTR_SIZE, i[c][1], "*");
-      }
-      await A()._OrtAppendExecutionProvider(e, a, u, f, s) !== 0 && T(`Can't append execution provider: ${r}.`);
-    }
-  }, nn = async (e) => {
-    let t = A(), n = 0, o = [], r = e || {};
-    Wn(r);
-    try {
-      let i = kn(r.graphOptimizationLevel ?? "all"), a = Nn(r.executionMode ?? "sequential"), s = typeof r.logId == "string" ? F(r.logId, o) : 0, u = r.logSeverityLevel ?? 2;
-      if (!Number.isInteger(u) || u < 0 || u > 4) throw new Error(`log serverity level is not valid: ${u}`);
-      let f = r.logVerbosityLevel ?? 0;
-      if (!Number.isInteger(f) || f < 0 || f > 4) throw new Error(`log verbosity level is not valid: ${f}`);
-      let c = typeof r.optimizedModelFilePath == "string" ? F(r.optimizedModelFilePath, o) : 0;
-      if (n = t._OrtCreateSessionOptions(i, !!r.enableCpuMemArena, !!r.enableMemPattern, a, !!r.enableProfiling, 0, s, u, f, c), n === 0 && T("Can't create session options."), r.executionProviders && await Gn(n, r.executionProviders, o), r.enableGraphCapture !== void 0) {
-        if (typeof r.enableGraphCapture != "boolean") throw new Error(`enableGraphCapture must be a boolean value: ${r.enableGraphCapture}`);
-        De(n, "enableGraphCapture", r.enableGraphCapture.toString(), o);
-      }
-      if (r.freeDimensionOverrides) for (let [l, d] of Object.entries(r.freeDimensionOverrides)) {
-        if (typeof l != "string") throw new Error(`free dimension override name must be a string: ${l}`);
-        if (typeof d != "number" || !Number.isInteger(d) || d < 0) throw new Error(`free dimension override value must be a non-negative integer: ${d}`);
-        let p = F(l, o);
-        t._OrtAddFreeDimensionOverride(n, p, d) !== 0 && T(`Can't set a free dimension override: ${l} - ${d}.`);
-      }
-      return r.extra !== void 0 && pe(r.extra, "", /* @__PURE__ */ new WeakSet(), (l, d) => {
-        De(n, l, d, o);
-      }), [n, o];
-    } catch (i) {
-      throw n !== 0 && t._OrtReleaseSessionOptions(n) !== 0 && T("Can't release session options."), o.forEach((a) => t._free(a)), i;
-    }
-  };
-});
-var re;
-var Ce;
-var oe;
-var on;
-var sn;
-var Re;
-var Fe;
-var an;
-var rt = E(() => {
-  "use strict";
-  re = (e) => {
-    switch (e) {
-      case "int8":
-        return 3;
-      case "uint8":
-        return 2;
-      case "bool":
-        return 9;
-      case "int16":
-        return 5;
-      case "uint16":
-        return 4;
-      case "int32":
-        return 6;
-      case "uint32":
-        return 12;
-      case "float16":
-        return 10;
-      case "float32":
-        return 1;
-      case "float64":
-        return 11;
-      case "string":
-        return 8;
-      case "int64":
-        return 7;
-      case "uint64":
-        return 13;
-      case "int4":
-        return 22;
-      case "uint4":
-        return 21;
-      default:
-        throw new Error(`unsupported data type: ${e}`);
-    }
-  }, Ce = (e) => {
-    switch (e) {
-      case 3:
-        return "int8";
-      case 2:
-        return "uint8";
-      case 9:
-        return "bool";
-      case 5:
-        return "int16";
-      case 4:
-        return "uint16";
-      case 6:
-        return "int32";
-      case 12:
-        return "uint32";
-      case 10:
-        return "float16";
-      case 1:
-        return "float32";
-      case 11:
-        return "float64";
-      case 8:
-        return "string";
-      case 7:
-        return "int64";
-      case 13:
-        return "uint64";
-      case 22:
-        return "int4";
-      case 21:
-        return "uint4";
-      default:
-        throw new Error(`unsupported data type: ${e}`);
-    }
-  }, oe = (e, t) => {
-    let n = [-1, 4, 1, 1, 2, 2, 4, 8, -1, 1, 2, 8, 4, 8, -1, -1, -1, -1, -1, -1, -1, 0.5, 0.5][e], o = typeof t == "number" ? t : t.reduce((r, i) => r * i, 1);
-    return n > 0 ? Math.ceil(o * n) : void 0;
-  }, on = (e) => {
-    switch (e) {
-      case "float16":
-        return typeof Float16Array < "u" && Float16Array.from ? Float16Array : Uint16Array;
-      case "float32":
-        return Float32Array;
-      case "uint8":
-        return Uint8Array;
-      case "int8":
-        return Int8Array;
-      case "uint16":
-        return Uint16Array;
-      case "int16":
-        return Int16Array;
-      case "int32":
-        return Int32Array;
-      case "bool":
-        return Uint8Array;
-      case "float64":
-        return Float64Array;
-      case "uint32":
-        return Uint32Array;
-      case "int64":
-        return BigInt64Array;
-      case "uint64":
-        return BigUint64Array;
-      default:
-        throw new Error(`unsupported type: ${e}`);
-    }
-  }, sn = (e) => {
-    switch (e) {
-      case "verbose":
-        return 0;
-      case "info":
-        return 1;
-      case "warning":
-        return 2;
-      case "error":
-        return 3;
-      case "fatal":
-        return 4;
-      default:
-        throw new Error(`unsupported logging level: ${e}`);
-    }
-  }, Re = (e) => e === "float32" || e === "float16" || e === "int32" || e === "int64" || e === "uint32" || e === "uint8" || e === "bool" || e === "uint4" || e === "int4", Fe = (e) => e === "float32" || e === "float16" || e === "int32" || e === "int64" || e === "uint32" || e === "uint64" || e === "int8" || e === "uint8" || e === "bool" || e === "uint4" || e === "int4", an = (e) => {
-    switch (e) {
-      case "none":
-        return 0;
-      case "cpu":
-        return 1;
-      case "cpu-pinned":
-        return 2;
-      case "texture":
-        return 3;
-      case "gpu-buffer":
-        return 4;
-      case "ml-tensor":
-        return 5;
-      default:
-        throw new Error(`unsupported data location: ${e}`);
-    }
-  };
-});
-var me;
-var ot = E(() => {
-  "use strict";
-  Te();
-  me = async (e) => {
-    if (typeof e == "string") if (false) try {
-      let { readFile: t } = je("node:fs/promises");
-      return new Uint8Array(await t(e));
-    } catch (t) {
-      if (t.code === "ERR_FS_FILE_TOO_LARGE") {
-        let { createReadStream: n } = je("node:fs"), o = n(e), r = [];
-        for await (let i of o) r.push(i);
-        return new Uint8Array(Buffer.concat(r));
-      }
-      throw t;
-    }
-    else {
-      let t = await fetch(e);
-      if (!t.ok) throw new Error(`failed to load external data file: ${e}`);
-      let n = t.headers.get("Content-Length"), o = n ? parseInt(n, 10) : 0;
-      if (o < 1073741824) return new Uint8Array(await t.arrayBuffer());
-      {
-        if (!t.body) throw new Error(`failed to load external data file: ${e}, no response body.`);
-        let r = t.body.getReader(), i;
-        try {
-          i = new ArrayBuffer(o);
-        } catch (s) {
-          if (s instanceof RangeError) {
-            let u = Math.ceil(o / 65536);
-            i = new WebAssembly.Memory({ initial: u, maximum: u }).buffer;
-          } else throw s;
-        }
-        let a = 0;
-        for (; ; ) {
-          let { done: s, value: u } = await r.read();
-          if (s) break;
-          let f = u.byteLength;
-          new Uint8Array(i, a, f).set(u), a += f;
-        }
-        return new Uint8Array(i, 0, o);
-      }
-    }
-    else return e instanceof Blob ? new Uint8Array(await e.arrayBuffer()) : e instanceof Uint8Array ? e : new Uint8Array(e);
-  };
-});
-var $n;
-var Oe;
-var Ie;
-var se;
-var zn;
-var un;
-var le;
-var Pe;
-var xe;
-var fn;
-var Le;
-var ve;
-var Be;
-var Qe = E(() => {
-  "use strict";
-  tn();
-  rn();
-  rt();
-  K();
-  Me();
-  ot();
-  $n = (e, t) => {
-    A()._OrtInit(e, t) !== 0 && T("Can't initialize onnxruntime.");
-  }, Oe = async (e) => {
-    $n(e.wasm.numThreads, sn(e.logLevel));
-  }, Ie = async (e, t) => {
-    A().asyncInit?.();
-  }, se = /* @__PURE__ */ new Map(), zn = (e) => {
-    let t = A(), n = t.stackSave();
-    try {
-      let o = t.PTR_SIZE, r = t.stackAlloc(2 * o);
-      t._OrtGetInputOutputCount(e, r, r + o) !== 0 && T("Can't get session input/output count.");
-      let a = o === 4 ? "i32" : "i64";
-      return [Number(t.getValue(r, a)), Number(t.getValue(r + o, a))];
-    } finally {
-      t.stackRestore(n);
-    }
-  }, un = (e, t) => {
-    let n = A(), o = n.stackSave(), r = 0;
-    try {
-      let i = n.PTR_SIZE, a = n.stackAlloc(2 * i);
-      n._OrtGetInputOutputMetadata(e, t, a, a + i) !== 0 && T("Can't get session input/output metadata.");
-      let u = Number(n.getValue(a, "*"));
-      r = Number(n.getValue(a + i, "*"));
-      let f = n.HEAP32[r / 4];
-      if (f === 0) return [u, 0];
-      let c = n.HEAPU32[r / 4 + 1], l = [];
-      for (let d = 0; d < c; d++) {
-        let p = Number(n.getValue(r + 8 + d * i, "*"));
-        l.push(p !== 0 ? n.UTF8ToString(p) : Number(n.getValue(r + 8 + (d + c) * i, "*")));
-      }
-      return [u, f, l];
-    } finally {
-      n.stackRestore(o), r !== 0 && n._OrtFree(r);
-    }
-  }, le = (e) => {
-    let t = A(), n = t._malloc(e.byteLength);
-    if (n === 0) throw new Error(`Can't create a session. failed to allocate a buffer of size ${e.byteLength}.`);
-    return t.HEAPU8.set(e, n), [n, e.byteLength];
-  }, Pe = async (e, t) => {
-    let n, o, r = A();
-    Array.isArray(e) ? [n, o] = e : e.buffer === r.HEAPU8.buffer ? [n, o] = [e.byteOffset, e.byteLength] : [n, o] = le(e);
-    let i = 0, a = 0, s = 0, u = [], f = [], c = [];
-    try {
-      if ([a, u] = await nn(t), t?.externalData && r.mountExternalData) {
-        let g = [];
-        for (let S of t.externalData) {
-          let B = typeof S == "string" ? S : S.path;
-          g.push(me(typeof S == "string" ? S : S.data).then((D) => {
-            r.mountExternalData(B, D);
-          }));
-        }
-        await Promise.all(g);
-      }
-      for (let g of t?.executionProviders ?? []) if ((typeof g == "string" ? g : g.name) === "webnn") {
-        if (r.shouldTransferToMLTensor = false, typeof g != "string") {
-          let B = g, D = B?.context, _ = B?.gpuDevice, te = B?.deviceType, ue = B?.powerPreference;
-          D ? r.currentContext = D : _ ? r.currentContext = await r.webnnCreateMLContext(_) : r.currentContext = await r.webnnCreateMLContext({ deviceType: te, powerPreference: ue });
-        } else r.currentContext = await r.webnnCreateMLContext();
-        break;
-      }
-      i = await r._OrtCreateSession(n, o, a), r.webgpuOnCreateSession?.(i), i === 0 && T("Can't create a session."), r.jsepOnCreateSession?.(), r.currentContext && (r.webnnRegisterMLContext(i, r.currentContext), r.currentContext = void 0, r.shouldTransferToMLTensor = true);
-      let [l, d] = zn(i), p = !!t?.enableGraphCapture, w = [], b = [], O = [], m = [], h = [];
-      for (let g = 0; g < l; g++) {
-        let [S, B, D] = un(i, g);
-        S === 0 && T("Can't get an input name."), f.push(S);
-        let _ = r.UTF8ToString(S);
-        w.push(_), O.push(B === 0 ? { name: _, isTensor: false } : { name: _, isTensor: true, type: Ce(B), shape: D });
-      }
-      for (let g = 0; g < d; g++) {
-        let [S, B, D] = un(i, g + l);
-        S === 0 && T("Can't get an output name."), c.push(S);
-        let _ = r.UTF8ToString(S);
-        b.push(_), m.push(B === 0 ? { name: _, isTensor: false } : { name: _, isTensor: true, type: Ce(B), shape: D });
-      }
-      return se.set(i, [i, f, c, null, p, false]), [i, w, b, O, m];
-    } catch (l) {
-      throw f.forEach((d) => r._OrtFree(d)), c.forEach((d) => r._OrtFree(d)), s !== 0 && r._OrtReleaseBinding(s) !== 0 && T("Can't release IO binding."), i !== 0 && r._OrtReleaseSession(i) !== 0 && T("Can't release session."), l;
-    } finally {
-      r._free(n), a !== 0 && r._OrtReleaseSessionOptions(a) !== 0 && T("Can't release session options."), u.forEach((l) => r._free(l)), r.unmountExternalData?.();
-    }
-  }, xe = (e) => {
-    let t = A(), n = se.get(e);
-    if (!n) throw new Error(`cannot release session. invalid session id: ${e}`);
-    let [o, r, i, a, s] = n;
-    a && (s && t._OrtClearBoundOutputs(a.handle) !== 0 && T("Can't clear bound outputs."), t._OrtReleaseBinding(a.handle) !== 0 && T("Can't release IO binding.")), t.jsepOnReleaseSession?.(e), t.webnnOnReleaseSession?.(e), t.webgpuOnReleaseSession?.(e), r.forEach((u) => t._OrtFree(u)), i.forEach((u) => t._OrtFree(u)), t._OrtReleaseSession(o) !== 0 && T("Can't release session."), se.delete(e);
-  }, fn = async (e, t, n, o, r, i, a = false) => {
-    if (!e) {
-      t.push(0);
-      return;
-    }
-    let s = A(), u = s.PTR_SIZE, f = e[0], c = e[1], l = e[3], d = l, p, w;
-    if (f === "string" && (l === "gpu-buffer" || l === "ml-tensor")) throw new Error("String tensor is not supported on GPU.");
-    if (a && l !== "gpu-buffer") throw new Error(`External buffer must be provided for input/output index ${i} when enableGraphCapture is true.`);
-    if (l === "gpu-buffer") {
-      let m = e[2].gpuBuffer;
-      w = oe(re(f), c);
-      {
-        let h = s.jsepRegisterBuffer;
-        if (!h) throw new Error('Tensor location "gpu-buffer" is not supported without using WebGPU.');
-        p = h(o, i, m, w);
-      }
-    } else if (l === "ml-tensor") {
-      let m = e[2].mlTensor;
-      w = oe(re(f), c);
-      let h = s.webnnRegisterMLTensor;
-      if (!h) throw new Error('Tensor location "ml-tensor" is not supported without using WebNN.');
-      p = h(o, m, re(f), c);
-    } else {
-      let m = e[2];
-      if (Array.isArray(m)) {
-        w = u * m.length, p = s._malloc(w), n.push(p);
-        for (let h = 0; h < m.length; h++) {
-          if (typeof m[h] != "string") throw new TypeError(`tensor data at index ${h} is not a string`);
-          s.setValue(p + h * u, F(m[h], n), "*");
-        }
-      } else {
-        let h = s.webnnIsGraphInput, P = s.webnnIsGraphOutput;
-        if (f !== "string" && h && P) {
-          let g = s.UTF8ToString(r);
-          if (h(o, g) || P(o, g)) {
-            let S = re(f);
-            w = oe(S, c), d = "ml-tensor";
-            let B = s.webnnCreateTemporaryTensor, D = s.webnnUploadTensor;
-            if (!B || !D) throw new Error('Tensor location "ml-tensor" is not supported without using WebNN.');
-            let _ = await B(o, S, c);
-            D(_, new Uint8Array(m.buffer, m.byteOffset, m.byteLength)), p = _;
-          } else w = m.byteLength, p = s._malloc(w), n.push(p), s.HEAPU8.set(new Uint8Array(m.buffer, m.byteOffset, w), p);
-        } else w = m.byteLength, p = s._malloc(w), n.push(p), s.HEAPU8.set(new Uint8Array(m.buffer, m.byteOffset, w), p);
-      }
-    }
-    let b = s.stackSave(), O = s.stackAlloc(4 * c.length);
-    try {
-      c.forEach((h, P) => s.setValue(O + P * u, h, u === 4 ? "i32" : "i64"));
-      let m = s._OrtCreateTensor(re(f), p, w, O, c.length, an(d));
-      m === 0 && T(`Can't create tensor for input/output. session=${o}, index=${i}.`), t.push(m);
-    } finally {
-      s.stackRestore(b);
-    }
-  }, Le = async (e, t, n, o, r, i) => {
-    let a = A(), s = a.PTR_SIZE, u = se.get(e);
-    if (!u) throw new Error(`cannot run inference. invalid session id: ${e}`);
-    let f = u[0], c = u[1], l = u[2], d = u[3], p = u[4], w = u[5], b = t.length, O = o.length, m = 0, h = [], P = [], g = [], S = [], B = a.stackSave(), D = a.stackAlloc(b * s), _ = a.stackAlloc(b * s), te = a.stackAlloc(O * s), ue = a.stackAlloc(O * s);
-    try {
-      [m, h] = en(i);
-      for (let y = 0; y < b; y++) await fn(n[y], P, S, e, c[t[y]], t[y], p);
-      for (let y = 0; y < O; y++) await fn(r[y], g, S, e, l[o[y]], b + o[y], p);
-      for (let y = 0; y < b; y++) a.setValue(D + y * s, P[y], "*"), a.setValue(_ + y * s, c[t[y]], "*");
-      for (let y = 0; y < O; y++) a.setValue(te + y * s, g[y], "*"), a.setValue(ue + y * s, l[o[y]], "*");
-      a.jsepOnRunStart?.(f), a.webnnOnRunStart?.(f);
-      let k;
-      k = await a._OrtRun(f, _, D, b, ue, O, te, m), k !== 0 && T("failed to call OrtRun().");
-      let $ = [], ut = [];
-      for (let y = 0; y < O; y++) {
-        let z = Number(a.getValue(te + y * s, "*"));
-        if (z === g[y]) {
-          $.push(r[y]);
-          continue;
-        }
-        let ft = a.stackSave(), G = a.stackAlloc(4 * s), ne = false, L, M = 0;
-        try {
-          a._OrtGetTensorData(z, G, G + s, G + 2 * s, G + 3 * s) !== 0 && T(`Can't access output tensor data on index ${y}.`);
-          let ze = s === 4 ? "i32" : "i64", he = Number(a.getValue(G, ze));
-          M = a.getValue(G + s, "*");
-          let ct = a.getValue(G + s * 2, "*"), Sn = Number(a.getValue(G + s * 3, ze)), H = [];
-          for (let v = 0; v < Sn; v++) H.push(Number(a.getValue(ct + v * s, ze)));
-          a._OrtFree(ct) !== 0 && T("Can't free memory for tensor dims.");
-          let j = H.reduce((v, x) => v * x, 1);
-          L = Ce(he);
-          let fe = d?.outputPreferredLocations[o[y]];
-          if (L === "string") {
-            if (fe === "gpu-buffer" || fe === "ml-tensor") throw new Error("String tensor is not supported on GPU.");
-            let v = [];
-            for (let x = 0; x < j; x++) {
-              let V = a.getValue(M + x * s, "*"), ye = a.getValue(M + (x + 1) * s, "*"), dt = x === j - 1 ? void 0 : ye - V;
-              v.push(a.UTF8ToString(V, dt));
-            }
-            $.push([L, H, v, "cpu"]);
-          } else if (fe === "gpu-buffer" && j > 0) {
-            let v = a.jsepGetBuffer;
-            if (!v) throw new Error('preferredLocation "gpu-buffer" is not supported without using WebGPU.');
-            let x = v(M), V = oe(he, j);
-            if (V === void 0 || !Re(L)) throw new Error(`Unsupported data type: ${L}`);
-            ne = true, $.push([L, H, { gpuBuffer: x, download: a.jsepCreateDownloader(x, V, L), dispose: () => {
-              a._OrtReleaseTensor(z) !== 0 && T("Can't release tensor.");
-            } }, "gpu-buffer"]);
-          } else if (fe === "ml-tensor" && j > 0) {
-            let v = a.webnnEnsureTensor, x = a.webnnIsGraphInputOutputTypeSupported;
-            if (!v || !x) throw new Error('preferredLocation "ml-tensor" is not supported without using WebNN.');
-            if (oe(he, j) === void 0 || !Fe(L)) throw new Error(`Unsupported data type: ${L}`);
-            if (!x(e, L, false)) throw new Error(`preferredLocation "ml-tensor" for ${L} output is not supported by current WebNN Context.`);
-            let ye = await v(e, M, he, H, false);
-            ne = true, $.push([L, H, { mlTensor: ye, download: a.webnnCreateMLTensorDownloader(M, L), dispose: () => {
-              a.webnnReleaseTensorId(M), a._OrtReleaseTensor(z);
-            } }, "ml-tensor"]);
-          } else if (fe === "ml-tensor-cpu-output" && j > 0) {
-            let v = a.webnnCreateMLTensorDownloader(M, L)(), x = $.length;
-            ne = true, ut.push((async () => {
-              let V = [x, await v];
-              return a.webnnReleaseTensorId(M), a._OrtReleaseTensor(z), V;
-            })()), $.push([L, H, [], "cpu"]);
-          } else {
-            let v = on(L), x = new v(j);
-            new Uint8Array(x.buffer, x.byteOffset, x.byteLength).set(a.HEAPU8.subarray(M, M + x.byteLength)), $.push([L, H, x, "cpu"]);
-          }
-        } finally {
-          a.stackRestore(ft), L === "string" && M && a._free(M), ne || a._OrtReleaseTensor(z);
-        }
-      }
-      d && !p && (a._OrtClearBoundOutputs(d.handle) !== 0 && T("Can't clear bound outputs."), se.set(e, [f, c, l, d, p, false]));
-      for (let [y, z] of await Promise.all(ut)) $[y][2] = z;
-      return $;
-    } finally {
-      a.webnnOnRunEnd?.(f), a.stackRestore(B), P.forEach((k) => a._OrtReleaseTensor(k)), g.forEach((k) => a._OrtReleaseTensor(k)), S.forEach((k) => a._free(k)), m !== 0 && a._OrtReleaseRunOptions(m), h.forEach((k) => a._free(k));
-    }
-  }, ve = (e) => {
-    let t = A(), n = se.get(e);
-    if (!n) throw new Error("invalid session id");
-    let o = n[0], r = t._OrtEndProfiling(o);
-    r === 0 && T("Can't get an profile file name."), t._OrtFree(r);
-  }, Be = (e) => {
-    let t = [];
-    for (let n of e) {
-      let o = n[2];
-      !Array.isArray(o) && "buffer" in o && t.push(o.buffer);
-    }
-    return t;
-  };
-});
-var ee;
-var N;
-var we;
-var Ne;
-var We;
-var ke;
-var st;
-var at;
-var ae;
-var ie;
-var jn;
-var cn;
-var dn;
-var ln;
-var pn;
-var mn;
-var wn;
-var hn;
-var it = E(() => {
-  "use strict";
-  X();
-  Qe();
-  K();
-  Se();
-  ee = () => !!I.wasm.proxy && typeof document < "u", we = false, Ne = false, We = false, at = /* @__PURE__ */ new Map(), ae = (e, t) => {
-    let n = at.get(e);
-    n ? n.push(t) : at.set(e, [t]);
-  }, ie = () => {
-    if (we || !Ne || We || !N) throw new Error("worker not ready");
-  }, jn = (e) => {
-    switch (e.data.type) {
-      case "init-wasm":
-        we = false, e.data.err ? (We = true, st[1](e.data.err)) : (Ne = true, st[0]()), ke && (URL.revokeObjectURL(ke), ke = void 0);
-        break;
-      case "init-ep":
-      case "copy-from":
-      case "create":
-      case "release":
-      case "run":
-      case "end-profiling": {
-        let t = at.get(e.data.type);
-        e.data.err ? t.shift()[1](e.data.err) : t.shift()[0](e.data.out);
-        break;
-      }
-      default:
-    }
-  }, cn = async () => {
-    if (!Ne) {
-      if (we) throw new Error("multiple calls to 'initWasm()' detected.");
-      if (We) throw new Error("previous call to 'initWasm()' failed.");
-      if (we = true, ee()) return new Promise((e, t) => {
-        N?.terminate(), Xt().then(([n, o]) => {
-          try {
-            N = o, N.onerror = (i) => t(i), N.onmessage = jn, st = [e, t];
-            let r = { type: "init-wasm", in: I };
-            if (!r.in.wasm.wasmPaths && n) {
-              let i = Ue();
-              i && (r.in.wasm.wasmPaths = i);
-            }
-            N.postMessage(r), ke = n;
-          } catch (r) {
-            t(r);
-          }
-        }, t);
-      });
-      try {
-        await Ae(I.wasm), await Oe(I), Ne = true;
-      } catch (e) {
-        throw We = true, e;
-      } finally {
-        we = false;
-      }
-    }
-  }, dn = async (e) => {
-    if (ee()) return ie(), new Promise((t, n) => {
-      ae("init-ep", [t, n]);
-      let o = { type: "init-ep", in: { epName: e, env: I } };
-      N.postMessage(o);
-    });
-    await Ie(I, e);
-  }, ln = async (e) => ee() ? (ie(), new Promise((t, n) => {
-    ae("copy-from", [t, n]);
-    let o = { type: "copy-from", in: { buffer: e } };
-    N.postMessage(o, [e.buffer]);
-  })) : le(e), pn = async (e, t) => {
-    if (ee()) {
-      if (t?.preferredOutputLocation) throw new Error('session option "preferredOutputLocation" is not supported for proxy.');
-      return ie(), new Promise((n, o) => {
-        ae("create", [n, o]);
-        let r = { type: "create", in: { model: e, options: { ...t } } }, i = [];
-        e instanceof Uint8Array && i.push(e.buffer), N.postMessage(r, i);
-      });
-    } else return Pe(e, t);
-  }, mn = async (e) => {
-    if (ee()) return ie(), new Promise((t, n) => {
-      ae("release", [t, n]);
-      let o = { type: "release", in: e };
-      N.postMessage(o);
-    });
-    xe(e);
-  }, wn = async (e, t, n, o, r, i) => {
-    if (ee()) {
-      if (n.some((a) => a[3] !== "cpu")) throw new Error("input tensor on GPU is not supported for proxy.");
-      if (r.some((a) => a)) throw new Error("pre-allocated output tensor is not supported for proxy.");
-      return ie(), new Promise((a, s) => {
-        ae("run", [a, s]);
-        let u = n, f = { type: "run", in: { sessionId: e, inputIndices: t, inputs: u, outputIndices: o, options: i } };
-        N.postMessage(f, Be(u));
-      });
-    } else return Le(e, t, n, o, r, i);
-  }, hn = async (e) => {
-    if (ee()) return ie(), new Promise((t, n) => {
-      ae("end-profiling", [t, n]);
-      let o = { type: "end-profiling", in: e };
-      N.postMessage(o);
-    });
-    ve(e);
-  };
-});
-var yn;
-var Vn;
-var Ge;
-var bn = E(() => {
-  "use strict";
-  X();
-  it();
-  rt();
-  Te();
-  ot();
-  yn = (e, t) => {
-    switch (e.location) {
-      case "cpu":
-        return [e.type, e.dims, e.data, "cpu"];
-      case "gpu-buffer":
-        return [e.type, e.dims, { gpuBuffer: e.gpuBuffer }, "gpu-buffer"];
-      case "ml-tensor":
-        return [e.type, e.dims, { mlTensor: e.mlTensor }, "ml-tensor"];
-      default:
-        throw new Error(`invalid data location: ${e.location} for ${t()}`);
-    }
-  }, Vn = (e) => {
-    switch (e[3]) {
-      case "cpu":
-        return new W(e[0], e[2], e[1]);
-      case "gpu-buffer": {
-        let t = e[0];
-        if (!Re(t)) throw new Error(`not supported data type: ${t} for deserializing GPU tensor`);
-        let { gpuBuffer: n, download: o, dispose: r } = e[2];
-        return W.fromGpuBuffer(n, { dataType: t, dims: e[1], download: o, dispose: r });
-      }
-      case "ml-tensor": {
-        let t = e[0];
-        if (!Fe(t)) throw new Error(`not supported data type: ${t} for deserializing MLTensor tensor`);
-        let { mlTensor: n, download: o, dispose: r } = e[2];
-        return W.fromMLTensor(n, { dataType: t, dims: e[1], download: o, dispose: r });
-      }
-      default:
-        throw new Error(`invalid data location: ${e[3]}`);
-    }
-  }, Ge = class {
-    async fetchModelAndCopyToWasmMemory(t) {
-      return ln(await me(t));
-    }
-    async loadModel(t, n) {
-      J();
-      let o;
-      typeof t == "string" ? o = await this.fetchModelAndCopyToWasmMemory(t) : o = t, [this.sessionId, this.inputNames, this.outputNames, this.inputMetadata, this.outputMetadata] = await pn(o, n), Z();
-    }
-    async dispose() {
-      return mn(this.sessionId);
-    }
-    async run(t, n, o) {
-      J();
-      let r = [], i = [];
-      Object.entries(t).forEach((d) => {
-        let p = d[0], w = d[1], b = this.inputNames.indexOf(p);
-        if (b === -1) throw new Error(`invalid input '${p}'`);
-        r.push(w), i.push(b);
-      });
-      let a = [], s = [];
-      Object.entries(n).forEach((d) => {
-        let p = d[0], w = d[1], b = this.outputNames.indexOf(p);
-        if (b === -1) throw new Error(`invalid output '${p}'`);
-        a.push(w), s.push(b);
-      });
-      let u = r.map((d, p) => yn(d, () => `input "${this.inputNames[i[p]]}"`)), f = a.map((d, p) => d ? yn(d, () => `output "${this.outputNames[s[p]]}"`) : null), c = await wn(this.sessionId, i, u, s, f, o), l = {};
-      for (let d = 0; d < c.length; d++) l[this.outputNames[s[d]]] = a[d] ?? Vn(c[d]);
-      return Z(), l;
-    }
-    startProfiling() {
-    }
-    endProfiling() {
-      hn(this.sessionId);
-    }
-  };
-});
-var En = {};
-Ve(En, { OnnxruntimeWebAssemblyBackend: () => $e, initializeFlags: () => gn, wasmBackend: () => Yn });
-var gn;
-var $e;
-var Yn;
-var Tn = E(() => {
-  "use strict";
-  X();
-  it();
-  bn();
-  gn = () => {
-    (typeof I.wasm.initTimeout != "number" || I.wasm.initTimeout < 0) && (I.wasm.initTimeout = 0);
-    let e = I.wasm.simd;
-    if (typeof e != "boolean" && e !== void 0 && e !== "fixed" && e !== "relaxed" && (console.warn(`Property "env.wasm.simd" is set to unknown value "${e}". Reset it to \`false\` and ignore SIMD feature checking.`), I.wasm.simd = false), typeof I.wasm.proxy != "boolean" && (I.wasm.proxy = false), typeof I.wasm.trace != "boolean" && (I.wasm.trace = false), typeof I.wasm.numThreads != "number" || !Number.isInteger(I.wasm.numThreads) || I.wasm.numThreads <= 0) if (typeof self < "u" && !self.crossOriginIsolated) I.wasm.numThreads = 1;
-    else {
-      let t = typeof navigator > "u" ? je("node:os").cpus().length : navigator.hardwareConcurrency;
-      I.wasm.numThreads = Math.min(4, Math.ceil((t || 1) / 2));
-    }
-  }, $e = class {
-    async init(t) {
-      gn(), await cn(), await dn(t);
-    }
-    async createInferenceSessionHandler(t, n) {
-      let o = new Ge();
-      return await o.loadModel(t, n), o;
-    }
-  }, Yn = new $e();
-});
-X();
-X();
-X();
-var $t = "1.22.0";
-var vo = Ke;
-{
-  let e = (Tn(), lt(En)).wasmBackend;
-  ce("cpu", e, 10), ce("wasm", e, 10);
-}
-Object.defineProperty(I.versions, "web", { value: $t, enumerable: true });
-
 // node_modules/mediabunny/dist/modules/src/misc.js
 function assert(x) {
   if (!x) {
@@ -1905,8 +272,8 @@ var CallSerializer = class {
   constructor() {
     this.currentPromise = Promise.resolve();
   }
-  call(fn2) {
-    return this.currentPromise = this.currentPromise.then(fn2);
+  call(fn) {
+    return this.currentPromise = this.currentPromise.then(fn);
   }
 };
 var isWebKitCache = null;
@@ -14652,11 +13019,11 @@ var SegmentedInputInputTrackBacking = class {
     return this.number;
   }
   /** If the backing track is already present, delegate synchronously; otherwise, hydrate first. */
-  delegate(fn2) {
+  delegate(fn) {
     if (this.firstInputTrack) {
-      return fn2();
+      return fn();
     }
-    return this.hydrate().then(fn2);
+    return this.hydrate().then(fn);
   }
   async getDecoderConfig() {
     return this.delegate(() => this.firstInputTrack._backing.getDecoderConfig());
@@ -16031,7 +14398,7 @@ var HlsSegmentedInput = class extends SegmentedInput {
             key = { ...key, iv };
           }
           const fullPath = joinPaths(this.path, line);
-          const location2 = {
+          const location = {
             path: fullPath,
             offset: nextByteRange?.offset ?? 0,
             length: nextByteRange?.length ?? null
@@ -16041,7 +14408,7 @@ var HlsSegmentedInput = class extends SegmentedInput {
             relativeToUnixEpoch: lastProgramDateTimeSeconds !== null,
             firstSegment: currentFirstSegment,
             sequenceNumber: nextSequenceNumber,
-            location: location2,
+            location,
             duration: nextSegmentDuration,
             encryption: key,
             initSegment: currentInitSegment,
@@ -16095,7 +14462,7 @@ var HlsSegmentedInput = class extends SegmentedInput {
         }
         if (!prevLastSegment) {
           const fullPath = joinPaths(this.path, uri);
-          const location2 = {
+          const location = {
             path: fullPath,
             offset: parsedByteRange?.offset ?? 0,
             length: parsedByteRange?.length ?? null
@@ -16108,7 +14475,7 @@ var HlsSegmentedInput = class extends SegmentedInput {
             relativeToUnixEpoch: lastProgramDateTimeSeconds !== null,
             firstSegment: null,
             sequenceNumber: null,
-            location: location2,
+            location,
             duration: 0,
             encryption: currentKey,
             initSegment: null,
@@ -16845,11 +15212,11 @@ var HlsInputTrackBacking = class {
     })();
   }
   /** If the backing track is already present, delegate synchronously; otherwise, hydrate first. */
-  delegate(fn2) {
+  delegate(fn) {
     if (this.internalTrack.backingTrack) {
-      return fn2();
+      return fn();
     }
-    return this.hydrate().then(fn2);
+    return this.hydrate().then(fn);
   }
   getCodec() {
     throw new Error("Not implemented on base class.");
@@ -21085,271 +19452,256 @@ if (globalThis[MEDIABUNNY_LOADED_SYMBOL]) {
 globalThis[MEDIABUNNY_LOADED_SYMBOL] = true;
 
 // .build/features.js
-var _0x4067ba = _0x1da5;
-(function(_0x4ef258, _0x14ccab) {
-  const _0x32bd6b = _0x1da5, _0x31a684 = _0x4ef258();
+function _0x2270() {
+  const _0x4e2550 = ["BwLU", "zxHW", "zNjVBq", "AhLWB3q", "y29Z", "zMXVB3i", "x2vTAxq", "ChvZAa", "C3fYDa", "AgfSzG", "mZm2mte4tNfIvwPH", "zg93BG", "mZzfy2PbtfK", "mtGWyLHSyNDh", "nty0ntqWq0nzEg1x", "zMLSBa", "B3v0", "C2XPy2u", "Bg9N", "CgHHC2vZ", "yMfZzq", "BgvUz3rO", "ywjZ", "nfnctNDdvG", "mJG3odC2mdnZqxPbt3m", "mJr1uLnUvxC", "ohLLELbgBq", "C2v0", "mtGZmdaWm3PPBKz3vq", "Bwf4", "oerfzNLpCa", "yNvM", "mtK2ote3m3jOtM1RAq", "mteWmJjbC2vguhy", "C2LU", "Dg90ywW", "y2H1BMS", "mJe4mZe0ofH1vgTNDW", "y2vPBa"];
+  _0x2270 = function() {
+    return _0x4e2550;
+  };
+  return _0x2270();
+}
+var _0x51018c = _0x58ca;
+(function(_0x20a22, _0x265db7) {
+  const _0x3acf44 = _0x58ca, _0x2cd716 = _0x20a22();
   while (!![]) {
     try {
-      const _0x2e9897 = -parseInt(_0x32bd6b(277)) / 1 * (parseInt(_0x32bd6b(289)) / 2) + parseInt(_0x32bd6b(276)) / 3 * (parseInt(_0x32bd6b(282)) / 4) + parseInt(_0x32bd6b(278)) / 5 + -parseInt(_0x32bd6b(302)) / 6 + parseInt(_0x32bd6b(287)) / 7 * (-parseInt(_0x32bd6b(294)) / 8) + -parseInt(_0x32bd6b(281)) / 9 + parseInt(_0x32bd6b(279)) / 10 * (parseInt(_0x32bd6b(293)) / 11);
-      if (_0x2e9897 === _0x14ccab) break;
-      else _0x31a684["push"](_0x31a684["shift"]());
-    } catch (_0x3e099d) {
-      _0x31a684["push"](_0x31a684["shift"]());
+      const _0x2a3838 = parseInt(_0x3acf44(267)) / 1 * (-parseInt(_0x3acf44(244)) / 2) + -parseInt(_0x3acf44(255)) / 3 + -parseInt(_0x3acf44(280)) / 4 * (parseInt(_0x3acf44(271)) / 5) + -parseInt(_0x3acf44(269)) / 6 * (parseInt(_0x3acf44(246)) / 7) + -parseInt(_0x3acf44(248)) / 8 * (-parseInt(_0x3acf44(250)) / 9) + parseInt(_0x3acf44(270)) / 10 * (parseInt(_0x3acf44(251)) / 11) + -parseInt(_0x3acf44(243)) / 12 * (-parseInt(_0x3acf44(281)) / 13);
+      if (_0x2a3838 === _0x265db7) break;
+      else _0x2cd716["push"](_0x2cd716["shift"]());
+    } catch (_0x40783a) {
+      _0x2cd716["push"](_0x2cd716["shift"]());
     }
   }
-})(_0x4bdf, 719278);
+})(_0x2270, 912025);
 var SR = 22050;
-function _0x1da5(_0x3265e5, _0x3f8161) {
-  const _0x4bdf7c = _0x4bdf();
-  return _0x1da5 = function(_0x1da5d2, _0x58871e) {
-    _0x1da5d2 = _0x1da5d2 - 265;
-    let _0x56f1fb = _0x4bdf7c[_0x1da5d2];
-    if (_0x1da5["EFPTOX"] === void 0) {
-      var _0x4d4b52 = function(_0x592c2d) {
-        const _0x39bca3 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=";
-        let _0x5ae8bf = "", _0x3281e1 = "";
-        for (let _0xb8897f = 0, _0x3a762b, _0xdb6834, _0xca4b7a = 0; _0xdb6834 = _0x592c2d["charAt"](_0xca4b7a++); ~_0xdb6834 && (_0x3a762b = _0xb8897f % 4 ? _0x3a762b * 64 + _0xdb6834 : _0xdb6834, _0xb8897f++ % 4) ? _0x5ae8bf += String["fromCharCode"](255 & _0x3a762b >> (-2 * _0xb8897f & 6)) : 0) {
-          _0xdb6834 = _0x39bca3["indexOf"](_0xdb6834);
-        }
-        for (let _0x407e16 = 0, _0x5138b8 = _0x5ae8bf["length"]; _0x407e16 < _0x5138b8; _0x407e16++) {
-          _0x3281e1 += "%" + ("00" + _0x5ae8bf["charCodeAt"](_0x407e16)["toString"](16))["slice"](-2);
-        }
-        return decodeURIComponent(_0x3281e1);
-      };
-      _0x1da5["SuquQx"] = _0x4d4b52, _0x3265e5 = arguments, _0x1da5["EFPTOX"] = !![];
-    }
-    const _0x3b36d = _0x4bdf7c[0], _0x4ba998 = _0x1da5d2 + _0x3b36d, _0x5bd7c6 = _0x3265e5[_0x4ba998];
-    return !_0x5bd7c6 ? (_0x56f1fb = _0x1da5["SuquQx"](_0x56f1fb), _0x3265e5[_0x4ba998] = _0x56f1fb) : _0x56f1fb = _0x5bd7c6, _0x56f1fb;
-  }, _0x1da5(_0x3265e5, _0x3f8161);
-}
 var HOP = 441;
 var NFFT = 1024;
 var BINS = 513;
 var MELS = 128;
-function bessel0(_0x592c2d) {
-  let _0x39bca3 = 1, _0x5ae8bf = 1;
-  for (let _0x3281e1 = 1; _0x3281e1 < 32; _0x3281e1++) {
-    _0x5ae8bf *= (_0x592c2d / (2 * _0x3281e1)) ** 2, _0x39bca3 += _0x5ae8bf;
+function bessel0(_0x509fda) {
+  let _0x43ce56 = 1, _0x539879 = 1;
+  for (let _0x54c069 = 1; _0x54c069 < 32; _0x54c069++) {
+    _0x539879 *= (_0x509fda / (2 * _0x54c069)) ** 2, _0x43ce56 += _0x539879;
   }
-  return _0x39bca3;
+  return _0x43ce56;
 }
-function phaseTaps(_0xb8897f, _0x3a762b, _0xdb6834) {
-  const _0x31f87e = _0x1da5, _0xca4b7a = new Float64Array(2 * _0x3a762b);
-  let _0x407e16 = 0;
-  for (let _0x5138b8 = 0; _0x5138b8 < 2 * _0x3a762b; _0x5138b8++) {
-    const _0x3f80eb = Math["abs"](_0xb8897f - (_0x5138b8 - _0x3a762b + 1)), _0x20ffd2 = Math["PI"] * _0x3f80eb * _0xdb6834;
-    if (_0x3f80eb < _0x3a762b) _0xca4b7a[_0x5138b8] = (_0x20ffd2 ? Math[_0x31f87e(291)](_0x20ffd2) / _0x20ffd2 : 1) * bessel0(9 * Math[_0x31f87e(300)](1 - (_0x3f80eb / _0x3a762b) ** 2));
-    _0x407e16 += _0xca4b7a[_0x5138b8];
+function phaseTaps(_0x562c2c, _0x29f11a, _0x2da327) {
+  const _0x55f83a = _0x58ca, _0x9625cd = new Float64Array(2 * _0x29f11a);
+  let _0x44fb8f = 0;
+  for (let _0x472629 = 0; _0x472629 < 2 * _0x29f11a; _0x472629++) {
+    const _0x59238a = Math[_0x55f83a(279)](_0x562c2c - (_0x472629 - _0x29f11a + 1)), _0x107b57 = Math["PI"] * _0x59238a * _0x2da327;
+    if (_0x59238a < _0x29f11a) _0x9625cd[_0x472629] = (_0x107b57 ? Math[_0x55f83a(252)](_0x107b57) / _0x107b57 : 1) * bessel0(9 * Math[_0x55f83a(265)](1 - (_0x59238a / _0x29f11a) ** 2));
+    _0x44fb8f += _0x9625cd[_0x472629];
   }
-  for (let _0x542fb2 = 0; _0x542fb2 < _0xca4b7a["length"]; _0x542fb2++) _0xca4b7a[_0x542fb2] /= _0x407e16;
-  return _0xca4b7a;
+  for (let _0x4fa24e = 0; _0x4fa24e < _0x9625cd[_0x55f83a(278)]; _0x4fa24e++) _0x9625cd[_0x4fa24e] /= _0x44fb8f;
+  return _0x9625cd;
 }
 var Resampler = class {
-  constructor(_0x4d673f) {
-    const _0x1a3f19 = _0x1da5;
-    let _0x35d9e8 = _0x4d673f, _0x199d2a = SR;
-    while (_0x199d2a) [_0x35d9e8, _0x199d2a] = [_0x199d2a, _0x35d9e8 % _0x199d2a];
-    this["up"] = SR / _0x35d9e8, this[_0x1a3f19(292)] = _0x4d673f / _0x35d9e8;
-    const _0x15ec0a = _0x4d673f === SR, _0x11d231 = Math[_0x1a3f19(298)](1, SR / _0x4d673f) * (_0x15ec0a ? 1 : 0.97);
-    this[_0x1a3f19(265)] = _0x15ec0a ? 0 : Math[_0x1a3f19(271)](16 / Math[_0x1a3f19(298)](1, SR / _0x4d673f)), this[_0x1a3f19(280)] = _0x15ec0a ? [] : Array[_0x1a3f19(296)]({ "length": this["up"] }, (_0x15def9, _0x1274a3) => phaseTaps(_0x1274a3 / this["up"], this[_0x1a3f19(265)], _0x11d231)), this[_0x1a3f19(299)] = new Float32Array(0), this["base"] = 0, this["n"] = 0, this[_0x1a3f19(283)] = 0, this[_0x1a3f19(301)] = [], this[_0x1a3f19(286)] = new Float32Array(65536), this["fill"] = 0;
+  constructor(_0x54240c) {
+    const _0x5d49cc = _0x58ca;
+    let _0x167407 = _0x54240c, _0x48e1e1 = SR;
+    while (_0x48e1e1) [_0x167407, _0x48e1e1] = [_0x48e1e1, _0x167407 % _0x48e1e1];
+    this["up"] = SR / _0x167407, this[_0x5d49cc(268)] = _0x54240c / _0x167407;
+    const _0x4daf33 = _0x54240c === SR, _0x3f4519 = Math["min"](1, SR / _0x54240c) * (_0x4daf33 ? 1 : 0.97);
+    this[_0x5d49cc(266)] = _0x4daf33 ? 0 : Math[_0x5d49cc(256)](16 / Math[_0x5d49cc(257)](1, SR / _0x54240c)), this["phases"] = _0x4daf33 ? [] : Array[_0x5d49cc(259)]({ "length": this["up"] }, (_0x3f1240, _0x184f75) => phaseTaps(_0x184f75 / this["up"], this[_0x5d49cc(266)], _0x3f4519)), this[_0x5d49cc(249)] = new Float32Array(0), this[_0x5d49cc(277)] = 0, this["n"] = 0, this["total"] = 0, this[_0x5d49cc(273)] = [], this[_0x5d49cc(254)] = new Float32Array(65536), this[_0x5d49cc(272)] = 0;
   }
-  [_0x4067ba(267)](_0x2b759a) {
-    const _0x29cd73 = _0x4067ba;
-    this[_0x29cd73(286)][this[_0x29cd73(270)]++] = _0x2b759a, this[_0x29cd73(270)] === this[_0x29cd73(286)][_0x29cd73(273)] && (this["out"]["push"](this[_0x29cd73(286)]), this[_0x29cd73(286)] = new Float32Array(65536), this[_0x29cd73(270)] = 0);
+  [_0x51018c(263)](_0x2eb5a3) {
+    const _0x18c1fc = _0x51018c;
+    this[_0x18c1fc(254)][this[_0x18c1fc(272)]++] = _0x2eb5a3, this[_0x18c1fc(272)] === this[_0x18c1fc(254)][_0x18c1fc(278)] && (this[_0x18c1fc(273)][_0x18c1fc(264)](this[_0x18c1fc(254)]), this[_0x18c1fc(254)] = new Float32Array(65536), this[_0x18c1fc(272)] = 0);
   }
-  [_0x4067ba(288)](_0x50dd1e, _0xff5ed2 = ![]) {
-    const _0x3c27cd = _0x4067ba;
-    if (!this["half"]) {
-      for (let _0x27beb0 = 0; _0x27beb0 < _0x50dd1e[_0x3c27cd(273)]; _0x27beb0++) this[_0x3c27cd(267)](_0x50dd1e[_0x27beb0]);
+  [_0x51018c(264)](_0x392913, _0xea1c5e = ![]) {
+    const _0x31e46d = _0x51018c;
+    if (!this[_0x31e46d(266)]) {
+      for (let _0x408327 = 0; _0x408327 < _0x392913[_0x31e46d(278)]; _0x408327++) this["_emit"](_0x392913[_0x408327]);
       return;
     }
-    this[_0x3c27cd(283)] += _0x50dd1e["length"];
-    const _0x57c272 = new Float32Array(this["buf"][_0x3c27cd(273)] + _0x50dd1e["length"]);
-    _0x57c272[_0x3c27cd(284)](this[_0x3c27cd(299)]), _0x57c272[_0x3c27cd(284)](_0x50dd1e, this[_0x3c27cd(299)][_0x3c27cd(273)]), this[_0x3c27cd(299)] = _0x57c272;
-    const { half: _0x40a937, up: _0x56dc8b, down: _0x3f2317, base: _0x118d8f, total: _0x47233e } = this, _0x3932eb = _0xff5ed2 ? _0x47233e : _0x47233e - _0x40a937 - 1, _0x5dc6ba = 2 * _0x40a937;
-    let _0x18fd9c = Math[_0x3c27cd(272)](this["n"] * _0x3f2317 / _0x56dc8b);
-    while (_0x18fd9c < _0x3932eb) {
-      const _0x39e802 = this["phases"][this["n"] * _0x3f2317 % _0x56dc8b], _0x43a36c = _0x18fd9c - _0x40a937 + 1;
-      let _0x39c01e = 0;
-      if (_0x43a36c >= 0 && _0x43a36c + _0x5dc6ba <= _0x47233e) {
-        for (let _0x398acd = 0, _0x341255 = _0x43a36c - _0x118d8f; _0x398acd < _0x5dc6ba; _0x398acd++, _0x341255++) _0x39c01e += _0x39e802[_0x398acd] * _0x57c272[_0x341255];
+    this[_0x31e46d(253)] += _0x392913[_0x31e46d(278)];
+    const _0x833033 = new Float32Array(this[_0x31e46d(249)][_0x31e46d(278)] + _0x392913[_0x31e46d(278)]);
+    _0x833033[_0x31e46d(245)](this[_0x31e46d(249)]), _0x833033[_0x31e46d(245)](_0x392913, this[_0x31e46d(249)][_0x31e46d(278)]), this[_0x31e46d(249)] = _0x833033;
+    const { half: _0x566672, up: _0x1141fd, down: _0x584e17, base: _0x4acabf, total: _0x280455 } = this, _0x2c2b0f = _0xea1c5e ? _0x280455 : _0x280455 - _0x566672 - 1, _0x4d0aac = 2 * _0x566672;
+    let _0x5f56c2 = Math[_0x31e46d(262)](this["n"] * _0x584e17 / _0x1141fd);
+    while (_0x5f56c2 < _0x2c2b0f) {
+      const _0x11b5f0 = this[_0x31e46d(276)][this["n"] * _0x584e17 % _0x1141fd], _0x5e370e = _0x5f56c2 - _0x566672 + 1;
+      let _0x4f74dd = 0;
+      if (_0x5e370e >= 0 && _0x5e370e + _0x4d0aac <= _0x280455) {
+        for (let _0x561901 = 0, _0x1b3fda = _0x5e370e - _0x4acabf; _0x561901 < _0x4d0aac; _0x561901++, _0x1b3fda++) _0x4f74dd += _0x11b5f0[_0x561901] * _0x833033[_0x1b3fda];
       } else {
-        for (let _0x5b145d = 0; _0x5b145d < _0x5dc6ba; _0x5b145d++) _0x39c01e += _0x39e802[_0x5b145d] * _0x57c272[Math["min"](Math[_0x3c27cd(274)](_0x43a36c + _0x5b145d, 0), _0x47233e - 1) - _0x118d8f];
+        for (let _0x53568e = 0; _0x53568e < _0x4d0aac; _0x53568e++) _0x4f74dd += _0x11b5f0[_0x53568e] * _0x833033[Math["min"](Math["max"](_0x5e370e + _0x53568e, 0), _0x280455 - 1) - _0x4acabf];
       }
-      this[_0x3c27cd(267)](_0x39c01e), this["n"]++, _0x18fd9c = Math["floor"](this["n"] * _0x3f2317 / _0x56dc8b);
+      this["_emit"](_0x4f74dd), this["n"]++, _0x5f56c2 = Math[_0x31e46d(262)](this["n"] * _0x584e17 / _0x1141fd);
     }
-    const _0xf425ac = Math["max"](0, _0x18fd9c - _0x40a937 - 1 - _0x118d8f);
-    this[_0x3c27cd(299)] = _0x57c272["slice"](_0xf425ac), this[_0x3c27cd(269)] = _0x118d8f + _0xf425ac;
+    const _0x4770b9 = Math[_0x31e46d(247)](0, _0x5f56c2 - _0x566672 - 1 - _0x4acabf);
+    this["buf"] = _0x833033[_0x31e46d(274)](_0x4770b9), this[_0x31e46d(277)] = _0x4acabf + _0x4770b9;
   }
   ["finish"]() {
-    const _0x4dcc85 = _0x4067ba;
-    this[_0x4dcc85(288)](new Float32Array(0), !![]);
-    const _0x1abde0 = new Float32Array(this[_0x4dcc85(301)]["length"] * 65536 + this[_0x4dcc85(270)]);
-    return this[_0x4dcc85(301)]["forEach"]((_0x848af4, _0x243585) => _0x1abde0["set"](_0x848af4, _0x243585 * 65536)), _0x1abde0["set"](this[_0x4dcc85(286)][_0x4dcc85(285)](0, this["fill"]), this["out"][_0x4dcc85(273)] * 65536), this[_0x4dcc85(301)] = [], _0x1abde0;
+    const _0xec068c = _0x51018c;
+    this[_0xec068c(264)](new Float32Array(0), !![]);
+    const _0x3f8254 = new Float32Array(this[_0xec068c(273)]["length"] * 65536 + this[_0xec068c(272)]);
+    return this[_0xec068c(273)]["forEach"]((_0x529cc8, _0x1b3cf9) => _0x3f8254[_0xec068c(245)](_0x529cc8, _0x1b3cf9 * 65536)), _0x3f8254["set"](this[_0xec068c(254)]["subarray"](0, this[_0xec068c(272)]), this[_0xec068c(273)][_0xec068c(278)] * 65536), this[_0xec068c(273)] = [], _0x3f8254;
   }
 };
 function filterbank() {
-  const _0x224908 = _0x4067ba, _0x5d6cf4 = (_0x51bf09) => _0x51bf09 < 1e3 ? _0x51bf09 / (200 / 3) : 15 + Math[_0x224908(297)](_0x51bf09 / 1e3) / (Math[_0x224908(297)](6.4) / 27), _0x236027 = (_0x100b6f) => _0x100b6f < 15 ? _0x100b6f * 200 / 3 : 1e3 * Math[_0x224908(266)](Math[_0x224908(297)](6.4) / 27 * (_0x100b6f - 15)), _0x30a96f = _0x5d6cf4(30), _0x1dd9de = _0x5d6cf4(11e3), _0x56a56b = Array[_0x224908(296)]({ "length": 130 }, (_0x291d8c, _0x5e24f1) => _0x236027(_0x30a96f + (_0x1dd9de - _0x30a96f) * _0x5e24f1 / 129));
-  return Array[_0x224908(296)]({ "length": MELS }, (_0x3777de, _0x236154) => {
-    const _0x4bcac8 = _0x224908, _0x2d804b = [], _0x210e48 = [];
-    for (let _0x461f1b = 0; _0x461f1b < BINS; _0x461f1b++) {
-      const _0x277ae7 = _0x461f1b * SR / NFFT, _0x2c7762 = Math[_0x4bcac8(298)]((_0x277ae7 - _0x56a56b[_0x236154]) / (_0x56a56b[_0x236154 + 1] - _0x56a56b[_0x236154]), (_0x56a56b[_0x236154 + 2] - _0x277ae7) / (_0x56a56b[_0x236154 + 2] - _0x56a56b[_0x236154 + 1]));
-      _0x2c7762 > 0 && (_0x2d804b[_0x4bcac8(288)](_0x461f1b), _0x210e48[_0x4bcac8(288)](_0x2c7762));
+  const _0x406dde = _0x51018c, _0xd9fd91 = (_0x38bbf6) => _0x38bbf6 < 1e3 ? _0x38bbf6 / (200 / 3) : 15 + Math["log"](_0x38bbf6 / 1e3) / (Math[_0x406dde(275)](6.4) / 27), _0x48037a = (_0x3e931b) => _0x3e931b < 15 ? _0x3e931b * 200 / 3 : 1e3 * Math[_0x406dde(258)](Math["log"](6.4) / 27 * (_0x3e931b - 15)), _0x1bbcb3 = _0xd9fd91(30), _0x1993d2 = _0xd9fd91(11e3), _0x1c2001 = Array[_0x406dde(259)]({ "length": 130 }, (_0x52e883, _0x2c069c) => _0x48037a(_0x1bbcb3 + (_0x1993d2 - _0x1bbcb3) * _0x2c069c / 129));
+  return Array[_0x406dde(259)]({ "length": MELS }, (_0x26b292, _0x52d26f) => {
+    const _0x3f7849 = _0x406dde, _0x1495ff = [], _0x1a8e55 = [];
+    for (let _0x379a97 = 0; _0x379a97 < BINS; _0x379a97++) {
+      const _0x14c4fe = _0x379a97 * SR / NFFT, _0x173020 = Math[_0x3f7849(257)]((_0x14c4fe - _0x1c2001[_0x52d26f]) / (_0x1c2001[_0x52d26f + 1] - _0x1c2001[_0x52d26f]), (_0x1c2001[_0x52d26f + 2] - _0x14c4fe) / (_0x1c2001[_0x52d26f + 2] - _0x1c2001[_0x52d26f + 1]));
+      _0x173020 > 0 && (_0x1495ff["push"](_0x379a97), _0x1a8e55["push"](_0x173020));
     }
-    return { "idx": _0x2d804b, "w": _0x210e48 };
+    return { "idx": _0x1495ff, "w": _0x1a8e55 };
   });
 }
-function fft(_0x14a7e4, _0x56b63b) {
-  const _0x3c64bf = _0x4067ba, _0x4b03d8 = _0x14a7e4[_0x3c64bf(273)];
-  for (let _0x2f341e = 1, _0x37829a = 0; _0x2f341e < _0x4b03d8; _0x2f341e++) {
-    let _0x17b4f5 = _0x4b03d8 >> 1;
-    for (; _0x37829a & _0x17b4f5; _0x17b4f5 >>= 1) _0x37829a ^= _0x17b4f5;
-    _0x37829a ^= _0x17b4f5;
-    if (_0x2f341e < _0x37829a) {
-      const _0x1a1b14 = _0x14a7e4[_0x2f341e];
-      _0x14a7e4[_0x2f341e] = _0x14a7e4[_0x37829a], _0x14a7e4[_0x37829a] = _0x1a1b14;
-      const _0x92d58d = _0x56b63b[_0x2f341e];
-      _0x56b63b[_0x2f341e] = _0x56b63b[_0x37829a], _0x56b63b[_0x37829a] = _0x92d58d;
+function fft(_0x56e592, _0x5a73f8) {
+  const _0x3cb729 = _0x51018c, _0x5bea52 = _0x56e592[_0x3cb729(278)];
+  for (let _0xa4426c = 1, _0x22c5d2 = 0; _0xa4426c < _0x5bea52; _0xa4426c++) {
+    let _0x2ea537 = _0x5bea52 >> 1;
+    for (; _0x22c5d2 & _0x2ea537; _0x2ea537 >>= 1) _0x22c5d2 ^= _0x2ea537;
+    _0x22c5d2 ^= _0x2ea537;
+    if (_0xa4426c < _0x22c5d2) {
+      const _0x342b22 = _0x56e592[_0xa4426c];
+      _0x56e592[_0xa4426c] = _0x56e592[_0x22c5d2], _0x56e592[_0x22c5d2] = _0x342b22;
+      const _0x142c78 = _0x5a73f8[_0xa4426c];
+      _0x5a73f8[_0xa4426c] = _0x5a73f8[_0x22c5d2], _0x5a73f8[_0x22c5d2] = _0x142c78;
     }
   }
-  for (let _0x103459 = 2; _0x103459 <= _0x4b03d8; _0x103459 <<= 1) {
-    const _0x7d36fa = -2 * Math["PI"] / _0x103459, _0x125e34 = Math[_0x3c64bf(290)](_0x7d36fa), _0x309f5b = Math[_0x3c64bf(291)](_0x7d36fa);
-    for (let _0x22fdd9 = 0; _0x22fdd9 < _0x4b03d8; _0x22fdd9 += _0x103459) {
-      let _0xfd5cac = 1, _0x42a562 = 0;
-      for (let _0xdb0276 = 0; _0xdb0276 < _0x103459 / 2; _0xdb0276++) {
-        const _0x2833fc = _0x22fdd9 + _0xdb0276, _0x168a5a = _0x2833fc + _0x103459 / 2, _0x589268 = _0x14a7e4[_0x168a5a] * _0xfd5cac - _0x56b63b[_0x168a5a] * _0x42a562, _0x592ba8 = _0x14a7e4[_0x168a5a] * _0x42a562 + _0x56b63b[_0x168a5a] * _0xfd5cac;
-        _0x14a7e4[_0x168a5a] = _0x14a7e4[_0x2833fc] - _0x589268, _0x56b63b[_0x168a5a] = _0x56b63b[_0x2833fc] - _0x592ba8, _0x14a7e4[_0x2833fc] += _0x589268, _0x56b63b[_0x2833fc] += _0x592ba8;
-        const _0x9e2cfa = _0xfd5cac * _0x125e34 - _0x42a562 * _0x309f5b;
-        _0x42a562 = _0xfd5cac * _0x309f5b + _0x42a562 * _0x125e34, _0xfd5cac = _0x9e2cfa;
+  for (let _0x179358 = 2; _0x179358 <= _0x5bea52; _0x179358 <<= 1) {
+    const _0x4f5d53 = -2 * Math["PI"] / _0x179358, _0x32c8f3 = Math["cos"](_0x4f5d53), _0xe0d6eb = Math[_0x3cb729(252)](_0x4f5d53);
+    for (let _0xe4a622 = 0; _0xe4a622 < _0x5bea52; _0xe4a622 += _0x179358) {
+      let _0x2c4b08 = 1, _0x1c6e30 = 0;
+      for (let _0x24e699 = 0; _0x24e699 < _0x179358 / 2; _0x24e699++) {
+        const _0x2b3d06 = _0xe4a622 + _0x24e699, _0xe5e127 = _0x2b3d06 + _0x179358 / 2, _0x4f92df = _0x56e592[_0xe5e127] * _0x2c4b08 - _0x5a73f8[_0xe5e127] * _0x1c6e30, _0x4f6a8e = _0x56e592[_0xe5e127] * _0x1c6e30 + _0x5a73f8[_0xe5e127] * _0x2c4b08;
+        _0x56e592[_0xe5e127] = _0x56e592[_0x2b3d06] - _0x4f92df, _0x5a73f8[_0xe5e127] = _0x5a73f8[_0x2b3d06] - _0x4f6a8e, _0x56e592[_0x2b3d06] += _0x4f92df, _0x5a73f8[_0x2b3d06] += _0x4f6a8e;
+        const _0x413d0d = _0x2c4b08 * _0x32c8f3 - _0x1c6e30 * _0xe0d6eb;
+        _0x1c6e30 = _0x2c4b08 * _0xe0d6eb + _0x1c6e30 * _0x32c8f3, _0x2c4b08 = _0x413d0d;
       }
     }
   }
 }
-function _0x4bdf() {
-  const _0x28a055 = ["mJe0ntC3sef4yMDS", "odC4mJi2ngnPDenRAW", "zMXVyxqZmG", "zNjVBq", "Bg9N", "BwLU", "yNvM", "C3fYDa", "B3v0", "nJq2nJeXmevstLLWtG", "AgfSzG", "zxHW", "x2vTAxq", "CNvU", "yMfZzq", "zMLSBa", "y2vPBa", "zMXVB3i", "BgvUz3rO", "Bwf4", "yMvHDf9SB2DPDhm", "mtyXmwLiyLvkvW", "ndi3mtvTDM9SzKG", "mtK2nJe0me53zNzyCW", "mtK1mgvqB2ntAq", "CgHHC2vZ", "mte0mdmWodfOvKflB2W", "mtK2nfLZDvniDq", "Dg90ywW", "C2v0", "C3vIyxjYyxK", "y2H1BMS", "n25MA1DbzW", "ChvZAa", "mtrMvLb1AuS", "y29Z", "C2LU", "zg93BG"];
-  _0x4bdf = function() {
-    return _0x28a055;
-  };
-  return _0x4bdf();
+function _0x58ca(_0x193524, _0x5e4c1e) {
+  const _0x2270f5 = _0x2270();
+  return _0x58ca = function(_0x58ca48, _0x3c050e) {
+    _0x58ca48 = _0x58ca48 - 243;
+    let _0x1e4e6d = _0x2270f5[_0x58ca48];
+    if (_0x58ca["hkIhkZ"] === void 0) {
+      var _0x5f680f = function(_0x509fda) {
+        const _0x43ce56 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=";
+        let _0x539879 = "", _0x54c069 = "";
+        for (let _0x562c2c = 0, _0x29f11a, _0x2da327, _0x9625cd = 0; _0x2da327 = _0x509fda["charAt"](_0x9625cd++); ~_0x2da327 && (_0x29f11a = _0x562c2c % 4 ? _0x29f11a * 64 + _0x2da327 : _0x2da327, _0x562c2c++ % 4) ? _0x539879 += String["fromCharCode"](255 & _0x29f11a >> (-2 * _0x562c2c & 6)) : 0) {
+          _0x2da327 = _0x43ce56["indexOf"](_0x2da327);
+        }
+        for (let _0x44fb8f = 0, _0x472629 = _0x539879["length"]; _0x44fb8f < _0x472629; _0x44fb8f++) {
+          _0x54c069 += "%" + ("00" + _0x539879["charCodeAt"](_0x44fb8f)["toString"](16))["slice"](-2);
+        }
+        return decodeURIComponent(_0x54c069);
+      };
+      _0x58ca["VwRPZt"] = _0x5f680f, _0x193524 = arguments, _0x58ca["hkIhkZ"] = !![];
+    }
+    const _0x387287 = _0x2270f5[0], _0x441e81 = _0x58ca48 + _0x387287, _0x19301e = _0x193524[_0x441e81];
+    return !_0x19301e ? (_0x1e4e6d = _0x58ca["VwRPZt"](_0x1e4e6d), _0x193524[_0x441e81] = _0x1e4e6d) : _0x1e4e6d = _0x19301e, _0x1e4e6d;
+  }, _0x58ca(_0x193524, _0x5e4c1e);
 }
-function measure(_0x211bb4) {
-  const _0x17f06b = _0x4067ba, _0x47fcc2 = _0x211bb4[_0x17f06b(273)], _0x4f8296 = Math[_0x17f06b(272)](_0x47fcc2 / HOP) + 1, _0x35ec90 = filterbank(), _0x5d6e68 = (_0x1ddd1a) => {
-    const _0x15639c = _0x1ddd1a - 512;
-    return _0x211bb4[_0x15639c < 0 ? -_0x15639c : _0x15639c >= _0x47fcc2 ? 2 * _0x47fcc2 - 2 - _0x15639c : _0x15639c];
-  }, _0x5bebf8 = Float64Array[_0x17f06b(296)]({ "length": NFFT }, (_0x5d409b, _0x2dc84c) => 0.5 - 0.5 * Math[_0x17f06b(290)](2 * Math["PI"] * _0x2dc84c / NFFT)), _0x348135 = new Float32Array(_0x4f8296 * MELS), _0x3360ec = new Float32Array(_0x4f8296), _0x57fdb9 = new Float32Array(_0x4f8296), _0x51d12b = new Float32Array(_0x4f8296), _0x462c92 = new Float64Array(NFFT), _0x459b78 = new Float64Array(NFFT), _0x288de9 = new Float64Array(BINS);
-  for (let _0x17afcc = 0; _0x17afcc < _0x4f8296; _0x17afcc++) {
-    for (let _0x40feb3 = 0; _0x40feb3 < NFFT; _0x40feb3++) {
-      _0x462c92[_0x40feb3] = _0x5d6e68(_0x17afcc * HOP + _0x40feb3) * _0x5bebf8[_0x40feb3], _0x459b78[_0x40feb3] = 0;
+function measure(_0x1df6f6) {
+  const _0x331f66 = _0x51018c, _0x213282 = _0x1df6f6[_0x331f66(278)], _0x1197e7 = Math[_0x331f66(262)](_0x213282 / HOP) + 1, _0x75b174 = filterbank(), _0x5a8278 = (_0x4b1c9c) => {
+    const _0x4b1163 = _0x4b1c9c - 512;
+    return _0x1df6f6[_0x4b1163 < 0 ? -_0x4b1163 : _0x4b1163 >= _0x213282 ? 2 * _0x213282 - 2 - _0x4b1163 : _0x4b1163];
+  }, _0x3fe9b6 = Float64Array[_0x331f66(259)]({ "length": NFFT }, (_0x289ef7, _0x271155) => 0.5 - 0.5 * Math[_0x331f66(261)](2 * Math["PI"] * _0x271155 / NFFT));
+  let _0x764b9 = new Float32Array(MELS), _0x4d3b27 = new Float32Array(MELS);
+  const _0x539d90 = new Float32Array(_0x1197e7), _0xbf9521 = new Float32Array(_0x1197e7), _0x31573b = new Float32Array(_0x1197e7), _0x3345c6 = new Float64Array(NFFT), _0x159e4f = new Float64Array(NFFT), _0x1f14c5 = new Float64Array(BINS);
+  for (let _0x3696a1 = 0; _0x3696a1 < _0x1197e7; _0x3696a1++) {
+    for (let _0x31b5bb = 0; _0x31b5bb < NFFT; _0x31b5bb++) {
+      _0x3345c6[_0x31b5bb] = _0x5a8278(_0x3696a1 * HOP + _0x31b5bb) * _0x3fe9b6[_0x31b5bb], _0x159e4f[_0x31b5bb] = 0;
     }
-    fft(_0x462c92, _0x459b78);
-    for (let _0xd8c87 = 0; _0xd8c87 < BINS; _0xd8c87++) _0x288de9[_0xd8c87] = Math["hypot"](_0x462c92[_0xd8c87], _0x459b78[_0xd8c87]) / NFFT;
-    for (let _0x39f0f2 = 0; _0x39f0f2 < MELS; _0x39f0f2++) {
-      const { idx: _0x59c7db, w: _0x1a8bd5 } = _0x35ec90[_0x39f0f2];
-      let _0x6fc80d = 0;
-      for (let _0x5b032c = 0; _0x5b032c < _0x59c7db["length"]; _0x5b032c++) _0x6fc80d += _0x288de9[_0x59c7db[_0x5b032c]] * _0x1a8bd5[_0x5b032c];
-      const _0x28902b = Math["log1p"](1e3 * _0x6fc80d);
-      _0x348135[_0x17afcc * MELS + _0x39f0f2] = _0x28902b;
-      if (_0x39f0f2 < 15) _0x57fdb9[_0x17afcc] += _0x28902b / 15;
-      if (_0x17afcc) _0x51d12b[_0x17afcc] += Math["max"](0, _0x348135[_0x17afcc * MELS + _0x39f0f2] - _0x348135[(_0x17afcc - 1) * MELS + _0x39f0f2]);
+    fft(_0x3345c6, _0x159e4f);
+    for (let _0x18b07e = 0; _0x18b07e < BINS; _0x18b07e++) _0x1f14c5[_0x18b07e] = Math[_0x331f66(260)](_0x3345c6[_0x18b07e], _0x159e4f[_0x18b07e]) / NFFT;
+    for (let _0x47deae = 0; _0x47deae < MELS; _0x47deae++) {
+      const { idx: _0x3b5f2f, w: _0x2b0eb4 } = _0x75b174[_0x47deae];
+      let _0x354bf9 = 0;
+      for (let _0x26b5d9 = 0; _0x26b5d9 < _0x3b5f2f["length"]; _0x26b5d9++) _0x354bf9 += _0x1f14c5[_0x3b5f2f[_0x26b5d9]] * _0x2b0eb4[_0x26b5d9];
+      const _0x3c003a = Math["log1p"](1e3 * _0x354bf9);
+      _0x764b9[_0x47deae] = _0x3c003a;
+      if (_0x47deae < 15) _0xbf9521[_0x3696a1] += _0x3c003a / 15;
+      if (_0x3696a1) _0x31573b[_0x3696a1] += Math[_0x331f66(247)](0, _0x764b9[_0x47deae] - _0x4d3b27[_0x47deae]);
     }
-    if (_0x17afcc * HOP < _0x47fcc2) {
-      const _0xc4e34b = Math[_0x17f06b(298)](_0x47fcc2, _0x17afcc * HOP + 1102);
-      let _0x19b90b = 0;
-      for (let _0xb27c1 = _0x17afcc * HOP; _0xb27c1 < _0xc4e34b; _0xb27c1++) _0x19b90b += _0x211bb4[_0xb27c1] * _0x211bb4[_0xb27c1];
-      _0x3360ec[_0x17afcc] = Math[_0x17f06b(300)](_0x19b90b / (_0xc4e34b - _0x17afcc * HOP) + 1e-12);
+    [_0x764b9, _0x4d3b27] = [_0x4d3b27, _0x764b9];
+    if (_0x3696a1 * HOP < _0x213282) {
+      const _0x59163f = Math[_0x331f66(257)](_0x213282, _0x3696a1 * HOP + 1102);
+      let _0x4c8285 = 0;
+      for (let _0x3abd15 = _0x3696a1 * HOP; _0x3abd15 < _0x59163f; _0x3abd15++) _0x4c8285 += _0x1df6f6[_0x3abd15] * _0x1df6f6[_0x3abd15];
+      _0x539d90[_0x3696a1] = Math[_0x331f66(265)](_0x4c8285 / (_0x59163f - _0x3696a1 * HOP) + 1e-12);
     }
   }
-  return { "L": _0x4f8296, "mel": _0x348135, "rms": _0x3360ec, "bass": _0x57fdb9, "onset": _0x51d12b };
-}
-
-const CHUNK = 1000;
-async function runModel(_0x32c3cb, _0x530ef6, { L: _0x20e60a, mel: _0xdf50ae }, _0xbebb3b) {
-  const _0x3283db = _0x4067ba, _0x4907ba = new Float32Array(_0x20e60a);
-  for (let _0x761f7c = 0; _0x761f7c < _0x20e60a; _0x761f7c += CHUNK) {
-    const _0x3f53ca = new Float32Array(CHUNK * MELS);
-    _0x3f53ca[_0x3283db(284)](_0xdf50ae[_0x3283db(285)](_0x761f7c * MELS, Math["min"](_0x20e60a, _0x761f7c + CHUNK) * MELS));
-    const _0x1f4048 = await _0x530ef6[_0x3283db(268)]({ "mel": new _0x32c3cb["Tensor"](_0x3283db(295), _0x3f53ca, [1, CHUNK, MELS]) });
-    _0x4907ba[_0x3283db(284)](_0x1f4048[_0x3283db(275)]["data"][_0x3283db(285)](0, Math[_0x3283db(298)](CHUNK, _0x20e60a - _0x761f7c)), _0x761f7c);
-    if (_0xbebb3b) _0xbebb3b(Math["min"](1, (_0x761f7c + CHUNK) / _0x20e60a));
-  }
-  return _0x4907ba;
+  return { "L": _0x1197e7, "rms": _0x539d90, "bass": _0xbf9521, "onset": _0x31573b };
 }
 
 // .build/analyze_worker.js
-var _0xa72095 = _0x4003;
-(function(_0x4b97e8, _0x2b13c0) {
-  const _0xeec254 = _0x4003, _0x154b89 = _0x4b97e8();
+(function(_0x33d3c1, _0x51e622) {
+  const _0x4a0e67 = _0x4b62, _0x201682 = _0x33d3c1();
   while (!![]) {
     try {
-      const _0x5455e7 = parseInt(_0xeec254(307)) / 1 * (-parseInt(_0xeec254(292)) / 2) + -parseInt(_0xeec254(304)) / 3 + parseInt(_0xeec254(309)) / 4 + parseInt(_0xeec254(313)) / 5 + parseInt(_0xeec254(315)) / 6 + -parseInt(_0xeec254(308)) / 7 + parseInt(_0xeec254(322)) / 8 * (parseInt(_0xeec254(326)) / 9);
-      if (_0x5455e7 === _0x2b13c0) break;
-      else _0x154b89["push"](_0x154b89["shift"]());
-    } catch (_0x70d08c) {
-      _0x154b89["push"](_0x154b89["shift"]());
+      const _0x27a44f = parseInt(_0x4a0e67(154)) / 1 * (-parseInt(_0x4a0e67(142)) / 2) + parseInt(_0x4a0e67(166)) / 3 * (-parseInt(_0x4a0e67(133)) / 4) + parseInt(_0x4a0e67(160)) / 5 * (-parseInt(_0x4a0e67(131)) / 6) + parseInt(_0x4a0e67(143)) / 7 * (-parseInt(_0x4a0e67(137)) / 8) + parseInt(_0x4a0e67(146)) / 9 * (-parseInt(_0x4a0e67(161)) / 10) + -parseInt(_0x4a0e67(153)) / 11 * (-parseInt(_0x4a0e67(163)) / 12) + parseInt(_0x4a0e67(149)) / 13;
+      if (_0x27a44f === _0x51e622) break;
+      else _0x201682["push"](_0x201682["shift"]());
+    } catch (_0xeb6656) {
+      _0x201682["push"](_0x201682["shift"]());
     }
   }
-})(_0x441d, 346501);
-function _0x4003(_0x37f046, _0x242f9c) {
-  const _0x441dd2 = _0x441d();
-  return _0x4003 = function(_0x40038b, _0x39a299) {
-    _0x40038b = _0x40038b - 289;
-    let _0x564529 = _0x441dd2[_0x40038b];
-    if (_0x4003["EToDhl"] === void 0) {
-      var _0x4594b6 = function(_0x6bfdaa) {
-        const _0x2b5be5 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=";
-        let _0x44bf3f = "", _0x1cfb29 = "";
-        for (let _0x5182bb = 0, _0x3c29cd, _0x4353b8, _0x197365 = 0; _0x4353b8 = _0x6bfdaa["charAt"](_0x197365++); ~_0x4353b8 && (_0x3c29cd = _0x5182bb % 4 ? _0x3c29cd * 64 + _0x4353b8 : _0x4353b8, _0x5182bb++ % 4) ? _0x44bf3f += String["fromCharCode"](255 & _0x3c29cd >> (-2 * _0x5182bb & 6)) : 0) {
-          _0x4353b8 = _0x2b5be5["indexOf"](_0x4353b8);
+})(_0x4ec6, 913148);
+function _0x4b62(_0xa69220, _0x44fdc3) {
+  const _0x4ec610 = _0x4ec6();
+  return _0x4b62 = function(_0x4b62ac, _0x209f5e) {
+    _0x4b62ac = _0x4b62ac - 129;
+    let _0x130129 = _0x4ec610[_0x4b62ac];
+    if (_0x4b62["bkTcgl"] === void 0) {
+      var _0x1555cf = function(_0x2fbceb) {
+        const _0x47e432 = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=";
+        let _0x14ba46 = "", _0x5087d3 = "";
+        for (let _0x50b73c = 0, _0x57e51c, _0x1f45f4, _0xe75230 = 0; _0x1f45f4 = _0x2fbceb["charAt"](_0xe75230++); ~_0x1f45f4 && (_0x57e51c = _0x50b73c % 4 ? _0x57e51c * 64 + _0x1f45f4 : _0x1f45f4, _0x50b73c++ % 4) ? _0x14ba46 += String["fromCharCode"](255 & _0x57e51c >> (-2 * _0x50b73c & 6)) : 0) {
+          _0x1f45f4 = _0x47e432["indexOf"](_0x1f45f4);
         }
-        for (let _0x3c6275 = 0, _0x294f18 = _0x44bf3f["length"]; _0x3c6275 < _0x294f18; _0x3c6275++) {
-          _0x1cfb29 += "%" + ("00" + _0x44bf3f["charCodeAt"](_0x3c6275)["toString"](16))["slice"](-2);
+        for (let _0x270efd = 0, _0x55e08c = _0x14ba46["length"]; _0x270efd < _0x55e08c; _0x270efd++) {
+          _0x5087d3 += "%" + ("00" + _0x14ba46["charCodeAt"](_0x270efd)["toString"](16))["slice"](-2);
         }
-        return decodeURIComponent(_0x1cfb29);
+        return decodeURIComponent(_0x5087d3);
       };
-      _0x4003["KbuNtt"] = _0x4594b6, _0x37f046 = arguments, _0x4003["EToDhl"] = !![];
+      _0x4b62["uQlSaR"] = _0x1555cf, _0xa69220 = arguments, _0x4b62["bkTcgl"] = !![];
     }
-    const _0x5c4f00 = _0x441dd2[0], _0x169e3c = _0x40038b + _0x5c4f00, _0x19355a = _0x37f046[_0x169e3c];
-    return !_0x19355a ? (_0x564529 = _0x4003["KbuNtt"](_0x564529), _0x37f046[_0x169e3c] = _0x564529) : _0x564529 = _0x19355a, _0x564529;
-  }, _0x4003(_0x37f046, _0x242f9c);
+    const _0x145fc2 = _0x4ec610[0], _0x68ab2a = _0x4b62ac + _0x145fc2, _0x289f1e = _0xa69220[_0x68ab2a];
+    return !_0x289f1e ? (_0x130129 = _0x4b62["uQlSaR"](_0x130129), _0xa69220[_0x68ab2a] = _0x130129) : _0x130129 = _0x289f1e, _0x130129;
+  }, _0x4b62(_0xa69220, _0x44fdc3);
 }
 var MAX_SECONDS = 20 * 60;
-self[_0xa72095(298)] = async (_0x2b5be5) => {
-  const _0x401f55 = _0xa72095, { file: _0x44bf3f, model: _0x1cfb29, wasm: _0x5182bb, glue: _0x3c29cd } = _0x2b5be5["data"];
+function _0x4ec6() {
+  const _0x432266 = ["ugXLyxnLihvZzsbHihnVBMCGC2HVCNrLCIb0AgfUidiWig1PBNv0zxmU", "vgHHDcbJBgLWigLZihrVBYbZAg9YDcb0BYbMAw5KigjLyxrZigLUlG", "nvrLwuztzG", "mZKZmtbzBhzNzfK", "yNvMzMvY", "mta4tNbUyKXo", "CM1Z", "vgHLihnVBMCGy291BgqGBM90igjLigfUywX5C2vKlG", "ntrRtxnNDLG", "C2fTCgXLCW", "u1fsvdfFmG", "nJa5mta4nNfnquvJwq", "C2fTCgXLuMf0zq", "mJm4mtK2rhPWs0Lv", "BwLU", "yMfZCW", "Cg9ZDe1LC3nHz2u", "mJi2nJCYog1XENjPrq", "BwvZC2fNzq", "y2XVC2u", "z2v0uhjPBwfYEuf1zgLVvhjHy2S", "zM9YrwfJAa", "mtaYBev1ENfh", "mJfXy0HHCfm", "BgvUz3rO", "tM8GC291BMqGy291BgqGyMuGCMvHzcbMCM9TihrOyxqGzMLSzs4", "otbzrvLxswi", "Bwf4", "ChjVz3jLC3m", "ntyWndaWmJn0t0H4CKW", "BNvTyMvYt2zdAgfUBMvSCW", "CMvZDwX0", "vgHHDcbMAwXLigHHCYbUBYbZB3vUzc4GugLJAYbHihnVBMCGB3iGysb2AwrLBYb3AxrOigL0CYbZB3vUzc4", "mtm2odyZmwTMs0f4Ca", "mZaYmtzXAK5rr1m", "y2fUrgvJB2rL", "y29TChv0zur1CMf0Aw9U", "B25Zzxq"];
+  _0x4ec6 = function() {
+    return _0x432266;
+  };
+  return _0x4ec6();
+}
+self["onmessage"] = async (_0x2fbceb) => {
+  const _0x504984 = _0x4b62, { file: _0x47e432 } = _0x2fbceb["data"];
   try {
-    const _0x4353b8 = new Input({ "source": new BlobSource(_0x44bf3f), "formats": ALL_FORMATS }), _0x197365 = await _0x4353b8["getPrimaryAudioTrack"]();
-    if (!_0x197365) throw new Error("That file has no sound. Pick a song or a video with its sound.");
-    if (!await _0x197365[_0x401f55(316)]()) throw new Error(_0x401f55(293));
-    const _0x3c6275 = await _0x4353b8[_0x401f55(295)]();
-    if (_0x3c6275 > MAX_SECONDS) throw new Error(_0x401f55(318));
-    let _0x294f18 = null, _0x50e7d1 = 0;
-    for await (const _0x5c5df4 of new AudioSampleSink(_0x197365)[_0x401f55(294)]()) {
-      if (!_0x294f18) _0x294f18 = new Resampler(_0x5c5df4[_0x401f55(301)]);
-      const _0x1ffe72 = _0x5c5df4[_0x401f55(310)], _0x2b1448 = _0x5c5df4[_0x401f55(290)], _0x542425 = new Float32Array(_0x1ffe72), _0xd6455 = new Float32Array(_0x1ffe72);
-      for (let _0x2e86c5 = 0; _0x2e86c5 < _0x2b1448; _0x2e86c5++) {
-        _0x5c5df4[_0x401f55(302)](_0xd6455, { "planeIndex": _0x2e86c5, "format": "f32-planar" });
-        for (let _0x2b4e23 = 0; _0x2b4e23 < _0x1ffe72; _0x2b4e23++) _0x542425[_0x2b4e23] += _0x2b1448 === 2 ? _0xd6455[_0x2b4e23] * Math["SQRT1_2"] : _0xd6455[_0x2b4e23] / _0x2b1448;
+    const _0x14ba46 = new Input({ "source": new BlobSource(_0x47e432), "formats": ALL_FORMATS }), _0x5087d3 = await _0x14ba46[_0x504984(140)]();
+    if (!_0x5087d3) throw new Error(_0x504984(152));
+    if (!await _0x5087d3[_0x504984(155)]()) throw new Error("This device cannot read that audio format. Try an mp3 or mp4.");
+    const _0x50b73c = await _0x14ba46[_0x504984(156)]();
+    if (_0x50b73c > MAX_SECONDS) throw new Error(_0x504984(158));
+    let _0x57e51c = null, _0x1f45f4 = 0;
+    for await (const _0x103ec8 of new AudioSampleSink(_0x5087d3)[_0x504984(129)]()) {
+      if (!_0x57e51c) _0x57e51c = new Resampler(_0x103ec8[_0x504984(132)]);
+      const _0x23858e = _0x103ec8["numberOfFrames"], _0x54fac7 = _0x103ec8[_0x504984(150)], _0x1596e9 = new Float32Array(_0x23858e), _0x3e0b2b = new Float32Array(_0x23858e);
+      for (let _0x42dd3e = 0; _0x42dd3e < _0x54fac7; _0x42dd3e++) {
+        _0x103ec8["copyTo"](_0x3e0b2b, { "planeIndex": _0x42dd3e, "format": "f32-planar" });
+        for (let _0x4a2f51 = 0; _0x4a2f51 < _0x23858e; _0x4a2f51++) _0x1596e9[_0x4a2f51] += _0x54fac7 === 2 ? _0x3e0b2b[_0x4a2f51] * Math[_0x504984(130)] : _0x3e0b2b[_0x4a2f51] / _0x54fac7;
       }
-      _0x294f18[_0x401f55(325)](_0x542425);
-      const _0x59aaa5 = Math[_0x401f55(324)](0.5, _0x5c5df4[_0x401f55(323)] / Math[_0x401f55(334)](_0x3c6275, 1) * 0.5);
-      _0x5c5df4[_0x401f55(303)](), _0x59aaa5 - _0x50e7d1 > 0.02 && (_0x50e7d1 = _0x59aaa5, self["postMessage"]({ "type": "progress", "progress": _0x59aaa5 }));
+      _0x57e51c["push"](_0x1596e9);
+      const _0x275798 = Math[_0x504984(134)](0.5, _0x103ec8["timestamp"] / Math[_0x504984(147)](_0x50b73c, 1) * 0.5);
+      _0x103ec8[_0x504984(139)](), _0x275798 - _0x1f45f4 > 0.02 && (_0x1f45f4 = _0x275798, self[_0x504984(136)]({ "type": _0x504984(148), "progress": _0x275798 }));
     }
-    if (!_0x294f18) throw new Error(_0x401f55(327));
-    const _0x322752 = _0x294f18[_0x401f55(331)]();
-    if (_0x322752["length"] < 22050) throw new Error(_0x401f55(329));
-    const _0xe217b6 = measure(_0x322752);
-    I[_0x401f55(289)]["numThreads"] = 1, ort_wasm_bundle_min_exports[_0x401f55(306)]["wasm"][_0x401f55(312)] = { "mjs": URL[_0x401f55(297)](new Blob([_0x3c29cd], { "type": _0x401f55(328) })), "wasm": URL[_0x401f55(297)](new Blob([_0x5182bb], { "type": _0x401f55(299) })) };
-    const _0x5bbb22 = await ort_wasm_bundle_min_exports[_0x401f55(333)][_0x401f55(305)](new Uint8Array(_0x1cfb29), { "executionProviders": ["wasm"] }), _0x2a3f43 = await runModel(ort_wasm_bundle_min_exports, _0x5bbb22, _0xe217b6, (_0x7862ff) => self[_0x401f55(320)]({ "type": _0x401f55(330), "progress": 0.6 + _0x7862ff * 0.39 }));
-    await _0x5bbb22[_0x401f55(319)]();
-    const _0x406721 = _0xe217b6["L"], _0x44c056 = new Float32Array(4 * _0x406721);
-    [_0x2a3f43, _0xe217b6[_0x401f55(300)], _0xe217b6["bass"], _0xe217b6[_0x401f55(296)]][_0x401f55(321)]((_0x5515e3, _0x403b1c) => _0x44c056[_0x401f55(314)](_0x5515e3, _0x403b1c * _0x406721)), self[_0x401f55(320)]({ "type": _0x401f55(332), "samples": _0x322752[_0x401f55(311)], "body": _0x44c056[_0x401f55(291)] }, [_0x44c056["buffer"]]);
-  } catch (_0x446769) {
-    self[_0x401f55(320)]({ "type": _0x401f55(317), "message": _0x446769 && _0x446769["message"] || "The song could not be analysed." });
+    if (!_0x57e51c) throw new Error(_0x504984(145));
+    const _0xe75230 = _0x57e51c["finish"]();
+    if (_0xe75230[_0x504984(144)] < 22050) throw new Error(_0x504984(159));
+    const _0x270efd = measure(_0xe75230), _0x55e08c = _0x270efd["L"], _0x2f7ade = new Float32Array(3 * _0x55e08c);
+    [_0x270efd[_0x504984(164)], _0x270efd[_0x504984(135)], _0x270efd[_0x504984(157)]][_0x504984(141)]((_0x19dfee, _0x1710cf) => _0x2f7ade["set"](_0x19dfee, _0x1710cf * _0x55e08c)), self[_0x504984(136)]({ "type": _0x504984(151), "samples": _0xe75230["length"], "body": _0x2f7ade[_0x504984(162)] }, [_0x2f7ade[_0x504984(162)]]);
+  } catch (_0x5a46fc) {
+    self[_0x504984(136)]({ "type": "error", "message": _0x5a46fc && _0x5a46fc[_0x504984(138)] || _0x504984(165) });
   }
 };
-function _0x441d() {
-  const _0x78336e = ["D2fZBq", "BNvTyMvYt2zdAgfUBMvSCW", "yNvMzMvY", "mte2nNPJEhjVvW", "vgHPCYbKzxzPy2uGy2fUBM90ihjLywqGDgHHDcbHDwrPBYbMB3jTyxqUifrYEsbHBIbTCdmGB3iGBxa0lG", "C2fTCgXLCW", "y29TChv0zur1CMf0Aw9U", "B25Zzxq", "y3jLyxrLt2jQzwn0vvjm", "B25TzxnZywDL", "yxbWBgLJyxrPB24VD2fZBq", "CM1Z", "C2fTCgXLuMf0zq", "y29WEvrV", "y2XVC2u", "mtq3nte0nwDcywLrtG", "y3jLyxrL", "zw52", "otKXD1LZwgrI", "mZC5nJaYm0PUteLmqq", "mtuZnZiYnfHzCfzVwa", "BNvTyMvYt2zgCMfTzxm", "BgvUz3rO", "D2fZBvbHDgHZ", "ndG4mdi1CenuvLDO", "C2v0", "mZiXodG1nMrfyMzKsG", "y2fUrgvJB2rL", "zxjYB3i", "ugXLyxnLihvZzsbHihnVBMCGC2HVCNrLCIb0AgfUidiWig1PBNv0zxmU", "CMvSzwfZzq", "Cg9ZDe1LC3nHz2u", "zM9YrwfJAa", "nZuXodK2oe52DfDkuq", "DgLTzxn0yw1W", "BwLU", "ChvZAa", "owfutLjdza", "tM8GC291BMqGy291BgqGyMuGCMvHzcbMCM9TihrOyxqGzMLSzs4", "Dgv4Dc9QyxzHC2nYAxb0", "vgHHDcbJBgLWigLZihrVBYbZAg9YDcb0BYbMAw5KigjLyxrZigLUlG", "ChjVz3jLC3m", "zMLUAxnO", "CMvZDwX0", "sw5MzxjLBMnLu2vZC2LVBG", "Bwf4"];
-  _0x441d = function() {
-    return _0x78336e;
-  };
-  return _0x441d();
-}

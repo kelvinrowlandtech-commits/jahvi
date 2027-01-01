@@ -2,10 +2,10 @@
 plan_routes.py - the server side of every action. The browser sends small facts (numbers, ids) and gets back
 decisions. No video or audio file ever arrives here, only small crops and numbers.
 
-  POST /api/detect/start    hold 2 credits for a project (or restart its 30 min) and get the detection settings
+  POST /api/detect/start    open a free detection session for a project and get the detection settings
   POST /api/detect/crops    small top-centre crops -> headshot timestamps (model, templates, rules stay here)
-  POST /api/beats           model scores + 3 audio curves -> a beat_id (beat times never leave the server)
-  POST /api/plan            the edit plan for ONE montage; charges 2 credits (or uses the held 2)
+  POST /api/beats           3 audio curves -> a beat_id (beat times never leave the server)
+  POST /api/plan            the edit plan for ONE montage; charges 2 credits
   POST /api/export/{t}/done|failed   closes an export; a real failure is refunded once
   GET  /api/effects, /api/songs      names only (effect code is sent inside a plan, only when used)
 """
@@ -28,6 +28,22 @@ from sqlalchemy.orm import Session
 import assets
 import beat_picker
 import config
+import shutil
+
+import psutil
+
+_peak_mb = 0
+
+
+def _usage():
+    global _peak_mb
+    mb = psutil.Process().memory_info().rss // 1048576
+    _peak_mb = max(_peak_mb, mb)
+    disk = shutil.disk_usage(config.BASE_DIR)
+    return (f"Memory {mb} MB (highest seen {_peak_mb} MB) | "
+            f"Disk {disk.used // 1073741824} of {disk.total // 1073741824} GB used")
+
+
 import headshot
 import planner
 from slugs import effect_slug
@@ -104,22 +120,17 @@ def detect_start(body: DetectStart, user: User = Depends(get_current_user), db: 
             db.commit()
             raise HTTPException(429, "That is a lot of detection runs for one project. Please export it now.")
     else:
-        if hold is not None:                         # the 30 minutes ran out: the 2 credits were its price
-            hold.status = "kept"
-            db.flush()
-        if not _take(db, user.id, config.EXPORT_COST):
+        # nothing is taken here, but an account that could not pay for an export can't use the server's time
+        if db.execute(text("SELECT credits FROM users WHERE id=:u"), {"u": user.id}).scalar() < config.EXPORT_COST:
             db.commit()
             raise _not_enough()
-        hold = DetectionHold(user_id=user.id, project_id=body.project_id, cost=config.EXPORT_COST, runs=1,
-                             expires_at=now)
+        hold = DetectionHold(user_id=user.id, project_id=body.project_id, cost=0, runs=1, expires_at=now)
         db.add(hold)
     hold.videos = json.dumps(seen)
-    hold.expires_at = now + timedelta(minutes=config.DETECT_HOLD_MINUTES)
+    hold.expires_at = now + timedelta(minutes=config.DETECT_SESSION_MINUTES)
     db.commit()
-    db.refresh(hold)
     balance = db.execute(text("SELECT credits FROM users WHERE id=:u"), {"u": user.id}).scalar()
     return {
-        "hold": {"credits": hold.cost, "expires_at": hold.expires_at.isoformat(), "server_now": now.isoformat()},
         "balance": balance,
         # what the phone must crop. Model, templates and threshold are not here.
         "settings": {**config.HEAD_ROI, "fps": config.HEAD_FPS, "quality": config.HEAD_JPEG_QUALITY,
@@ -172,8 +183,7 @@ def _detect_batch(user_id, project_id, video_id, first, final, raw):
         state = _progress.get(key)
         if state is None or state[0] != first:
             raise HTTPException(409, "Detection was interrupted. Press Find headshots again.")
-        expires = now + timedelta(minutes=config.DETECT_HOLD_MINUTES)
-        hold.expires_at = expires
+        hold.expires_at = now + timedelta(minutes=config.DETECT_SESSION_MINUTES)
         db.commit()
     try:
         crops = _read_crops(raw)
@@ -185,9 +195,10 @@ def _detect_batch(user_id, project_id, video_id, first, final, raw):
     except (ValueError, struct.error):
         raise HTTPException(400, "Those video frames could not be read.")
     state[0] += len(crops)
+    log.info(_usage())
     log.info("Headshot batch | video %s | frames %d to %d | AI checking took %.2f s",
              video_id, first + 1, state[0], ai_ms / 1000)
-    out = {"expires_at": expires.isoformat(), "server_now": now.isoformat()}
+    out = {}
     if final:
         found = headshot.stamps(_progress.pop(key)[1])
         out.update(timestamps=found, count=len(found))
@@ -396,19 +407,11 @@ def make_plan(body: PlanIn, user: User = Depends(get_current_user), db: Session 
                      "fade_in": config.TITLE_FADE_IN, "fade_out": config.TITLE_FADE_OUT}
 
     # ----- charge (only now: the plan is valid) -----
-    now = utcnow()
-    hold_id = None
-    if body.project_id:
-        _check_id(body.project_id, "project")
-        row = db.execute(text(
-            "UPDATE detection_holds SET status='applied' WHERE user_id=:u AND project_id=:p AND status='held' "
-            "AND expires_at > :now RETURNING id"), {"u": user.id, "p": body.project_id, "now": now}).first()
-        hold_id = row[0] if row else None
-    if hold_id is None and not _take(db, user.id, config.EXPORT_COST):
+    if not _take(db, user.id, config.EXPORT_COST):
         db.rollback()
         raise _not_enough()
     watermark = not bool(user.has_purchased)
-    token = ExportToken(user_id=user.id, page=body.page, cost=config.EXPORT_COST, watermark=watermark, hold_id=hold_id)
+    token = ExportToken(user_id=user.id, page=body.page, cost=config.EXPORT_COST, watermark=watermark)
     db.add(token)
     db.commit()
     balance = db.execute(text("SELECT credits FROM users WHERE id=:u"), {"u": user.id}).scalar()

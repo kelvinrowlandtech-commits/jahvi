@@ -23,11 +23,6 @@
 .pj-more{display:block;width:100%;margin-top:8px;padding:10px;border:1px dashed var(--border-strong);border-radius:10px;background:none;color:var(--muted);font-size:12px;cursor:pointer}
 .pj-note{min-height:16px;margin:8px 0 0;font-size:11px;color:var(--muted)}
 
-/* the 30-minute detection hold */
-.hold-chip{margin:10px 0;padding:10px 14px;border:1px solid rgba(255,176,32,.4);border-radius:12px;background:rgba(255,176,32,.08);color:var(--gold);font-size:12px;line-height:1.4}
-.hold-chip.warn{border-color:rgba(255,106,44,.6);color:var(--orange)}
-.hold-chip.urgent{border-color:#ff5b5b;color:#ff7a7a;background:rgba(255,91,91,.09)}
-.hold-chip.expired{border-color:var(--border-strong);color:var(--muted);background:var(--card)}
 
 /* song ideas (Beat Sync Lab) */
 .song-ideas{margin:0 0 12px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card)}
@@ -58,3 +53,11 @@
 .pj-btn{padding:7px 11px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card-2);color:var(--text);font-size:11px;cursor:pointer}
 .pj-btn:disabled{opacity:.4;cursor:not-allowed}
 .pj-danger{color:#ff7a7a}
+
+/* preview: centred; once the montage is ready the video gets the whole column */
+.col-side .preview-head{text-align:center}
+.col-side .preview-panel{width:100%;max-width:420px;max-height:420px;margin:0 auto}
+.col-side .preview-panel.has-video{max-width:560px;max-height:none;aspect-ratio:auto;padding:0;background:#000;box-shadow:none}
+.col-side .preview-panel.has-video .preview-video{display:block;width:100%;height:auto;max-height:78vh;border-radius:inherit}
+.col-side .result-actions,.col-side .result-stat{max-width:560px;margin-left:auto;margin-right:auto;text-align:center}
+@media (min-width:900px){.content-grid:has(.preview-panel.has-video){grid-template-columns:1fr 1fr}}

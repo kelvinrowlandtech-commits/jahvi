@@ -1,6 +1,6 @@
 // engine_client.js - the ONLY engine code in the public site. It contains no measuring, cutting or deciding.
 // It asks the server for a module when the user taps something, runs it, and passes small numbers back and forth.
-//   song analysis  -> /api/engine/analyze (worker) + cached beat model -> /api/beats
+//   song analysis  -> /api/engine/analyze (worker) -> /api/beats
 //   Auto Detect    -> /api/detect/start, /api/engine/detect (worker), /api/detect/crops
 //   Export         -> /api/plan, /api/engine/export (module), /api/export/<token>/done|failed
 import { API_BASE_URL } from './url.js';
@@ -82,28 +82,10 @@ export function deviceCheck() {
 }
 
 // ------------------------------------------------------------------------------------------ song
-// The beat model is downloaded once and kept in the browser's cache; a new version on the server replaces it.
-async function cachedBinary(name, version) {
-  const key = `${API_BASE_URL}/api/engine/binary/${name}?v=${version}`;
-  const cache = await window.caches?.open('jahvi-models').catch(() => null);
-  const hit = await cache?.match(key);
-  if (hit) return hit.arrayBuffer();
-  const response = await rawFetch(`/api/engine/binary/${name}`, { cache: 'no-store' });
-  if (!response.ok) throw new ApiError('Could not load the beat tool. Please try again.', response.status);
-  const data = await response.arrayBuffer();
-  if (cache) {
-    for (const old of await cache.keys()) if (old.url.includes(`/binary/${name}?`)) await cache.delete(old);
-    await cache.put(key, new Response(data.slice(0))).catch(() => {});
-  }
-  return data;
-}
+window.caches?.delete('jahvi-models').catch(() => {});   // frees the space an older version used on this phone
 
 export async function analyzeSong(file, onProgress) {
-  const versions = await api('/api/engine/versions');
-  const model = await cachedBinary('beat-model', versions['beat-model']);
-  const wasm = await cachedBinary('ort-wasm', versions['ort-wasm']);
-  const glue = await cachedBinary('ort-glue', versions['ort-glue']);
-  const result = await runWorker('analyze', { file, model, wasm, glue }, onProgress, { module: true });
+  const result = await runWorker('analyze', { file }, onProgress, { module: true });
   return api(`/api/beats?samples=${result.samples}`, { method: 'POST', raw: result.body });   // -> { beat_id, count, song_seconds }
 }
 

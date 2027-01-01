@@ -119,7 +119,7 @@ form.addEventListener("submit", async (event) => {
     if (data.device_id) localStorage.setItem(DEVICE_ID_STORAGE_KEY, data.device_id);
     window.location.href = "dashboard.html";
   } catch (err) {
-    showError(`Could not reach the signup server at ${API_BASE_URL}. Make sure port 8000 is public and the backend is running.`);
+    showError("Couldn't connect. Check your internet connection and try again.");
     setSubmitting(false);
   }
 });

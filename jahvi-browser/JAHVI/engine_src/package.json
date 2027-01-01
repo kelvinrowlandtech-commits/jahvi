@@ -8,8 +8,7 @@
     "test": "node --test test/"
   },
   "dependencies": {
-    "mediabunny": "1.42.0",
-    "onnxruntime-web": "1.22.0"
+    "mediabunny": "1.42.0"
   },
   "devDependencies": {
     "esbuild": "0.25.5",

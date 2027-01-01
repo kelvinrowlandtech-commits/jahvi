@@ -1,4 +1,4 @@
-// features.js - the measuring half of beat.py: 22050 Hz mono -> mel spectrogram and loudness. Nothing is chosen here.
+// features.js - the measuring half of beat.py: 22050 Hz mono -> loudness, bass and sudden hits. Nothing is chosen here.
 export const SR = 22050;
 const HOP = 441, NFFT = 1024, BINS = 513, MELS = 128;
 
@@ -109,7 +109,8 @@ export function measure(y) {
   const n = y.length, L = Math.floor(n / HOP) + 1, bank = filterbank();
   const at = (i) => { const j = i - 512; return y[j < 0 ? -j : j >= n ? 2 * n - 2 - j : j]; };   // reflect padding
   const win = Float64Array.from({ length: NFFT }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / NFFT));
-  const mel = new Float32Array(L * MELS), rms = new Float32Array(L), bass = new Float32Array(L), onset = new Float32Array(L);
+  let mel = new Float32Array(MELS), prev = new Float32Array(MELS);   // only this frame and the last one are kept
+  const rms = new Float32Array(L), bass = new Float32Array(L), onset = new Float32Array(L);
   const re = new Float64Array(NFFT), im = new Float64Array(NFFT), mag = new Float64Array(BINS);
   for (let f = 0; f < L; f++) {
     for (let i = 0; i < NFFT; i++) { re[i] = at(f * HOP + i) * win[i]; im[i] = 0; }
@@ -120,10 +121,11 @@ export function measure(y) {
       let s = 0;
       for (let k = 0; k < idx.length; k++) s += mag[idx[k]] * w[k];
       const v = Math.log1p(1000 * s);
-      mel[f * MELS + m] = v;
+      mel[m] = v;
       if (m < 15) bass[f] += v / 15;
-      if (f) onset[f] += Math.max(0, mel[f * MELS + m] - mel[(f - 1) * MELS + m]);
+      if (f) onset[f] += Math.max(0, mel[m] - prev[m]);
     }
+    [mel, prev] = [prev, mel];
     if (f * HOP < n) {
       const stop = Math.min(n, f * HOP + 1102);
       let sq = 0;
@@ -131,20 +133,5 @@ export function measure(y) {
       rms[f] = Math.sqrt(sq / (stop - f * HOP) + 1e-12);
     }
   }
-  return { L, mel, rms, bass, onset };
+  return { L, rms, bass, onset };
 }
-
-// beat model in chunks of CHUNK frames, the last one padded with zeros (as beat.py does)
-const CHUNK = 1000;
-export async function runModel(ort, session, { L, mel }, onProgress) {
-  const out = new Float32Array(L);
-  for (let s = 0; s < L; s += CHUNK) {
-    const chunk = new Float32Array(CHUNK * MELS);
-    chunk.set(mel.subarray(s * MELS, Math.min(L, s + CHUNK) * MELS));
-    const res = await session.run({ mel: new ort.Tensor('float32', chunk, [1, CHUNK, MELS]) });
-    out.set(res.beat_logits.data.subarray(0, Math.min(CHUNK, L - s)), s);
-    if (onProgress) onProgress(Math.min(1, (s + CHUNK) / L));
-  }
-  return out;
-}
-  

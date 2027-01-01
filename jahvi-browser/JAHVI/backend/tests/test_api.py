@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 import config
 import database
-from database import Base, SessionLocal, engine
+from database import init_db, Base, SessionLocal, engine
 
 
 def _refuse_unless_test_database():
@@ -62,7 +62,7 @@ def test_signup_gives_free_credits_and_no_ip_table(client):
     assert config.DEVICE_COOKIE in c.cookies
     assert data["device_id"] and len(data["device_id"]) == 36          # a plain uuid
     me = c.get("/api/me").json()
-    assert me["credits"] == 4 and me["has_purchased"] is False and me["hold"] is None
+    assert me["credits"] == 4 and me["has_purchased"] is False and "hold" not in me
     with engine.connect() as conn:
         assert conn.execute(text("select to_regclass('signup_security')")).scalar() is None
 
@@ -303,7 +303,7 @@ def test_refund_limit(client):
     assert got[:config.REFUNDS_PER_DAY] == [200] * config.REFUNDS_PER_DAY and got[-1] == 429
 
 
-# ---------------------------------------------------------------- detection hold
+# ---------------------------------------------------------------- find headshots (free)
 def start(c, pid="proj_abc123", videos=None):
     return c.post("/api/detect/start", json={"project_id": pid, "videos": videos or [{"id": "vid_one", "duration": 120.0}]})
 
@@ -318,37 +318,41 @@ def send(c, pid, times=(), vid="vid_one", first=0, final=True):
     return c.post(f"/api/detect/crops?project_id={pid}&video_id={vid}&first={first}&final={str(final).lower()}", content=raw)
 
 
-def test_detect_hold_then_export_costs_2_total(client):
+def test_detect_is_free_and_export_costs_2(client):
     c, _ = login_new_user(client)
     r = start(c).json()
-    assert r["hold"]["credits"] == 2 and r["balance"] == 2
+    assert "hold" not in r and r["balance"] == 4
     assert "threshold" not in json.dumps(r["settings"])
     a = send(c, "proj_abc123", (10.0, 10.5), final=False)
     assert a.status_code == 200 and "timestamps" not in a.json()
     s = send(c, "proj_abc123", (11.4, 30.0), first=3).json()
     assert s["timestamps"] == [9.5, 29.5]                      # one event across two batches, start minus 0.5
     assert send(c, "proj_abc123", (1.0,), first=7).status_code == 409
-    assert start(c).json()["balance"] == 2
-    p = c.post("/api/plan", json=plan_body(project_id="proj_abc123")).json()
-    assert p["balance"] == 2
-    assert c.get("/api/me").json()["hold"] is None
+    assert start(c).json()["balance"] == 4
+    assert c.post("/api/plan", json=plan_body(project_id="proj_abc123")).json()["balance"] == 2
     assert c.post("/api/plan", json=plan_body(project_id="proj_abc123")).json()["balance"] == 0
 
 
-def test_hold_expires_and_is_kept(client):
-    c, data = login_new_user(client)
+def test_expired_session_costs_nothing(client):
+    c, _ = login_new_user(client)
     start(c, pid="proj_expire")
     with SessionLocal() as db:
         db.execute(text("update detection_holds set expires_at = now() - interval '1 minute' where project_id='proj_expire'"))
         db.commit()
-    r = send(c, "proj_expire", (10.0,))
-    assert r.status_code == 409
-    assert credits(c) == 2
-    p = c.post("/api/plan", json=plan_body(project_id="proj_expire")).json()          # expired: normal charge
-    assert p["balance"] == 0
-    with SessionLocal() as db:
-        assert db.execute(text("select status from detection_holds where project_id='proj_expire'")).scalar() == "held"
-    assert start(c, pid="proj_expire").status_code == 402                              # 0 credits, can't hold again
+    assert send(c, "proj_expire", (10.0,)).status_code == 409
+    assert credits(c) == 4
+
+
+def test_old_paid_hold_is_returned_once(client):
+    c, data = login_new_user(client)
+    uid = int(data["user"]["id"])
+    start(c, pid="proj_old_1")
+    with SessionLocal() as db:                      # a hold as the old code left it: 2 credits taken
+        db.execute(text("update detection_holds set cost=2 where user_id=:u"), {"u": uid})
+        db.execute(text("update users set credits=2 where id=:u"), {"u": uid})
+        db.commit()
+    init_db(); init_db()
+    assert credits(c) == 4
 
 
 def test_detect_needs_credits_and_valid_input(client):
@@ -372,8 +376,7 @@ def synthetic_song(seconds=60):
     n = samples // 441 + 1
     i = np.arange(n)
     pulse = (i % 100 == 0).astype("<f4")                        # a hit every 2 s
-    logits = np.where(i % 100 == 0, 5.0, -5.0).astype("<f4")
-    return np.concatenate([logits, pulse, pulse, pulse]).tobytes(), samples
+    return np.concatenate([pulse, pulse, pulse]).tobytes(), samples
 
 
 def test_beats_and_beatsync_plan(client):
@@ -408,7 +411,7 @@ def test_concurrent_signups_one_device_never_exceed_limit(client):
     assert codes.count(201) == config.MAX_SIGNUPS_PER_DEVICE and codes.count(403) == 8 - config.MAX_SIGNUPS_PER_DEVICE
 
 
-def test_concurrent_detect_start_charges_once(client):
+def test_concurrent_detect_start_is_free(client):
     from concurrent.futures import ThreadPoolExecutor
     c, data = login_new_user(client)
     cookies = dict(c.cookies)
@@ -422,12 +425,12 @@ def test_concurrent_detect_start_charges_once(client):
     with ThreadPoolExecutor(6) as pool:
         codes = list(pool.map(go, range(6)))
     assert codes.count(200) == 6
-    assert credits(c) == 2                                               # only ONE hold of 2 credits
+    assert credits(c) == 4                                               # starting takes nothing
     with SessionLocal() as db:
         assert db.execute(text("select count(*) from detection_holds where project_id='proj_race1'")).scalar() == 1
 
 
-def test_concurrent_plans_with_one_hold_charge_once(client):
+def test_concurrent_plans_never_overspend(client):
     from concurrent.futures import ThreadPoolExecutor
     c, data = login_new_user(client)
     start(c, pid="proj_race2")
@@ -441,7 +444,7 @@ def test_concurrent_plans_with_one_hold_charge_once(client):
 
     with ThreadPoolExecutor(4) as pool:
         codes = list(pool.map(go, range(4)))
-    assert codes.count(200) == 2 and codes.count(402) == 2               # 4 credits: hold(2) + one more export(2)
+    assert codes.count(200) == 2 and codes.count(402) == 2               # 4 credits: two exports
     assert credits(c) == 0
 
 
